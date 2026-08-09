@@ -1,0 +1,205 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.scoreBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 24px;
+  background: rgba(30, 41, 67, 0.4);
+  backdrop-filter: var(--backdrop-blur);
+  border: var(--glass-border-accent);
+  border-radius: var(--radius-lg);
+  flex-wrap: wrap;
+}
+
+.scoreMain {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.scoreCircle {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.15);
+  border: 2px solid #3b82f6;
+  flex-shrink: 0;
+}
+
+.scoreNumber {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.scoreLabel {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.scoreTextGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scoreTitle {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.scoreMeta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.scoreSubGrid {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.subItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.subLabel {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary);
+}
+
+.subVal {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: var(--accent-primary-light);
+}
+
+.signalsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.signalCard {
+  padding: 12px 16px;
+  background: rgba(30, 41, 67, 0.35);
+  backdrop-filter: var(--backdrop-blur-md);
+  border: var(--glass-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.signalCard.bullish {
+  border-left: 4px solid #10b981;
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.signalCard.bearish {
+  border-left: 4px solid #f43f5e;
+  background: rgba(244, 63, 94, 0.06);
+}
+
+.signalCard.neutral {
+  border-left: 4px solid #f59e0b;
+}
+
+.signalTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.signalName {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.signalBadge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.bullish .signalBadge { color: #34d399; }
+.bearish .signalBadge { color: #f87171; }
+.neutral .signalBadge { color: #fbbf24; }
+
+.signalVal {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sectionsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: rgba(30, 41, 67, 0.35);
+  backdrop-filter: var(--backdrop-blur-md);
+  border: var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cardTitle {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: var(--accent-primary-light);
+  padding-bottom: 8px;
+  border-bottom: var(--glass-border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.label { color: var(--text-secondary); }
+.val { font-family: var(--font-mono); color: var(--text-primary); font-weight: 500; }
+
+.val.bullish { color: #34d399; }
+.val.bearish { color: #f87171; }
+.val.neutral { color: #fbbf24; }

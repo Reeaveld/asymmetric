@@ -1,0 +1,355 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 16, 0.85);
+  backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 24px;
+}
+
+.modal {
+  width: 100%;
+  max-width: 1100px;
+  max-height: 90vh;
+  background: var(--bg-card);
+  backdrop-filter: var(--backdrop-blur);
+  border: var(--glass-border-accent);
+  border-radius: var(--radius-xl);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 28px;
+  background: rgba(30, 41, 67, 0.4);
+  border-bottom: var(--glass-border);
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.stockTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.codeBadge {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 800;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(99, 102, 241, 0.15);
+  color: var(--accent-primary-light);
+  border: var(--glass-border-accent);
+}
+
+.stockName {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.stockPriceMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.price { font-family: var(--font-mono); font-weight: 600; color: var(--text-primary); }
+.priceNull { color: var(--text-muted); font-style: italic; }
+.change { font-family: var(--font-mono); font-weight: 600; }
+.positive { color: #34d399; }
+.negative { color: #f87171; }
+
+.shariaBadge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  padding: 2px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-full);
+}
+.shariaOk { color: #34d399; background: rgba(16, 185, 129, 0.12); }
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.asymmetricBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.asymmetricLabel {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-tertiary);
+  font-weight: 700;
+}
+
+.asymmetricValue {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--accent-primary-light);
+}
+
+.thresholdTag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.15);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.closeBtn {
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast);
+}
+
+.closeBtn:hover {
+  color: var(--text-primary);
+}
+
+.tabsBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  background: rgba(15, 23, 42, 0.5);
+  border-bottom: var(--glass-border);
+  overflow-x: auto;
+}
+
+.tabBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.tabBtn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+}
+
+.tabActive {
+  background: rgba(99, 102, 241, 0.15) !important;
+  color: var(--accent-primary-light) !important;
+  border: var(--glass-border-accent) !important;
+}
+
+.tabScoreBadge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.tabNaBadge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+.modalContent {
+  padding: 28px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.overviewTab {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rationaleBox {
+  padding: 18px 22px;
+  background: rgba(30, 41, 67, 0.4);
+  border: var(--glass-border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rationaleTitle {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  font-weight: 800;
+  color: var(--accent-primary-light);
+}
+
+.rationaleText {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.limitationsList {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #fbbf24;
+}
+
+.limitationsList ul {
+  margin-left: 20px;
+  margin-top: 4px;
+}
+
+.riskRewardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.rrCard {
+  background: rgba(30, 41, 67, 0.4);
+  border: var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rrLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-tertiary);
+  font-weight: 700;
+}
+
+.rrVal {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.rrSub {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+
+.subHeader {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 8px;
+}
+
+.pillarsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.pillarCard {
+  background: rgba(30, 41, 67, 0.4);
+  border: var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.pillarCard:hover {
+  border-color: var(--accent-primary);
+  background: rgba(40, 55, 90, 0.6);
+  transform: translateY(-2px);
+}
+
+.pillarTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pillarTag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-primary-light);
+  padding: 2px 6px;
+  background: rgba(99, 102, 241, 0.15);
+  border-radius: var(--radius-sm);
+  margin-right: 6px;
+}
+
+.pillarArrow {
+  color: var(--text-tertiary);
+}
+
+.pillarScore {
+  display: flex;
+  align-items: baseline;
+}
+
+.scoreVal {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.scoreVal small {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.scoreNa {
+  font-size: 11px;
+  color: #f87171;
+  font-weight: 600;
+}
+
+.narrativeTab {
+  display: flex;
+  flex-direction: column;
+}

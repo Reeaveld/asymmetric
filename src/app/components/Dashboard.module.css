@@ -1,0 +1,211 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 28px 32px;
+  max-width: 1440px;
+  margin: 0 auto;
+  gap: 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 24px;
+  border-bottom: var(--glass-border);
+  flex-wrap: wrap;
+}
+
+.headerBrand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logoBadge {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  background: var(--accent-primary);
+  color: var(--accent-gold);
+  border: var(--glass-border-accent);
+  box-shadow: 0 0 20px rgba(233, 218, 168, 0.25);
+}
+
+.brandTitle {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
+}
+
+.brandSub {
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.seedBtn {
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(29, 41, 81, 0.7);
+  backdrop-filter: var(--backdrop-blur-md);
+  color: var(--accent-gold);
+  border: var(--glass-border);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.seedBtn:hover {
+  background: rgba(41, 57, 110, 0.9);
+  color: #ffffff;
+  border-color: rgba(233, 218, 168, 0.4);
+}
+
+.analyzeBtn {
+  padding: 10px 22px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #1d2951, #2d3e75);
+  color: var(--accent-gold);
+  border: var(--glass-border-accent);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(233, 218, 168, 0.25);
+  transition: all var(--transition-fast);
+}
+
+.analyzeBtn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(233, 218, 168, 0.4);
+  color: #ffffff;
+}
+
+.analyzeBtn:disabled, .seedBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.actionBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: rgba(233, 218, 168, 0.1);
+  backdrop-filter: var(--backdrop-blur-md);
+  border: var(--glass-border-accent);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--accent-gold);
+}
+
+.actionBanner button {
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.statCard {
+  background: var(--bg-card);
+  backdrop-filter: var(--backdrop-blur);
+  border: var(--glass-border);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--shadow-glass);
+  transition: all var(--transition-base);
+}
+
+.statCard:hover {
+  background: var(--bg-card-hover);
+  border-color: rgba(233, 218, 168, 0.3);
+  transform: translateY(-2px);
+}
+
+.statCardHighlight {
+  border: 1px solid rgba(233, 218, 168, 0.45);
+  background: rgba(233, 218, 168, 0.08);
+}
+
+.statLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-tertiary);
+  font-weight: 700;
+}
+
+.statValue {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.statSub {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.viewTabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: var(--glass-border);
+  padding-bottom: 12px;
+}
+
+.viewTab {
+  padding: 10px 22px;
+  border-radius: var(--radius-md);
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-tertiary);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.viewTab:hover {
+  color: var(--text-primary);
+  background: rgba(233, 218, 168, 0.05);
+}
+
+.viewTabActive {
+  background: var(--bg-card) !important;
+  backdrop-filter: var(--backdrop-blur-md);
+  color: var(--accent-gold) !important;
+  border: var(--glass-border-accent) !important;
+}
+
+.mainContent {
+  flex: 1;
+}

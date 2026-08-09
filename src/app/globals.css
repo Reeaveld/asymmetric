@@ -1,0 +1,118 @@
+/* ============================================================================
+   ISSI Asymmetric Bet Analyzer — Space Cadet & Gold Design System
+   Main Palette: Space Cadet Blue (#1d2951) and Cream/Gold (#e9daa8)
+   ============================================================================ */
+
+:root {
+  /* Color Palette — Space Cadet & Gold Theme */
+  --bg-primary: #0a0f1d;
+  --bg-secondary: #1d2951;
+  --bg-card: rgba(29, 41, 81, 0.65);
+  --bg-card-hover: rgba(41, 57, 110, 0.78);
+  --bg-surface: rgba(29, 41, 81, 0.45);
+  --bg-glass: rgba(29, 41, 81, 0.70);
+  --bg-glass-modal: rgba(15, 23, 46, 0.90);
+
+  /* Glass Effects */
+  --backdrop-blur: blur(20px) saturate(180%);
+  --backdrop-blur-md: blur(12px) saturate(150%);
+  --glass-border: 1px solid rgba(233, 218, 168, 0.15);
+  --glass-border-hover: 1px solid rgba(233, 218, 168, 0.4);
+  --glass-border-accent: 1px solid rgba(233, 218, 168, 0.5);
+
+  /* Typography Colors */
+  --text-primary: #ffffff;
+  --text-secondary: #e2e8f0;
+  --text-tertiary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* Accent Colors — Space Cadet Blue & Gold */
+  --accent-primary: #1d2951;
+  --accent-gold: #e9daa8;
+  --accent-gold-light: #f3e9c6;
+  --accent-primary-light: #e9daa8;
+  --accent-primary-glow: rgba(233, 218, 168, 0.30);
+  --accent-cyan: #d4af37;
+  --accent-cyan-glow: rgba(212, 175, 55, 0.25);
+
+  /* Semantic Colors */
+  --color-bullish: #10b981;
+  --color-bullish-bg: rgba(16, 185, 129, 0.15);
+  --color-bullish-glow: rgba(16, 185, 129, 0.3);
+  --color-bearish: #f43f5e;
+  --color-bearish-bg: rgba(244, 63, 94, 0.15);
+  --color-bearish-glow: rgba(244, 63, 94, 0.3);
+  --color-neutral: #e9daa8;
+  --color-neutral-bg: rgba(233, 218, 168, 0.15);
+
+  /* Borders & Shadows */
+  --border-subtle: rgba(233, 218, 168, 0.1);
+  --border-default: rgba(233, 218, 168, 0.2);
+  --border-accent: rgba(233, 218, 168, 0.45);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.7);
+  --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+  --shadow-glow: 0 0 25px var(--accent-primary-glow);
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Typography Fonts */
+  --font-sans: 'Inter', var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: 'Geist Mono', var(--font-geist-mono), monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100vh;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ambient Space Cadet & Gold Lighting Background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 65% 45% at 20% -10%, rgba(29, 41, 81, 0.60), transparent 70%),
+    radial-gradient(ellipse 55% 55% at 85% 110%, rgba(233, 218, 168, 0.18), transparent 75%),
+    radial-gradient(ellipse 75% 55% at 50% 50%, rgba(10, 15, 29, 0.8), transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(233, 218, 168, 0.25);
+  border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(233, 218, 168, 0.45);
+}

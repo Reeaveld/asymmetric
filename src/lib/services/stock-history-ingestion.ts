@@ -1,0 +1,360 @@
+// ============================================================================
+// Stock History Ingestion Service
+// Downloads and stores OHLCV + foreign flow data for ISSI constituents
+// Uses Zapi stock-history endpoint (data available back to ~2020)
+// ============================================================================
+
+import { getAdapterManager } from '../data-sources/adapter-manager';
+import { getDb, upsertStockDaily, getLatestStockDate } from '../db/connection';
+import { getCurrentIssiStocks } from './issi-universe';
+import type { StockSummary, ForeignFlow } from '../data-sources/types';
+
+interface IngestionProgress {
+  total: number;
+  completed: number;
+  failed: number;
+  skipped: number;
+  errors: { code: string; error: string }[];
+}
+
+/**
+ * Ingest historical stock data for all active ISSI constituents.
+ * Uses incremental sync — only fetches data newer than what's already in DB.
+ *
+ * @param maxDays Maximum trading days to fetch per stock (default: 2000 ≈ 8 years)
+ * @param batchDelay Delay between stocks in ms (to respect rate limits)
+ * @param onProgress Callback for progress updates
+ */
+export async function ingestAllIssiHistory(
+  maxDays: number = 2000,
+  batchDelay: number = 1500,
+  onProgress?: (progress: IngestionProgress) => void
+): Promise<IngestionProgress> {
+  const stocks = getCurrentIssiStocks();
+
+  if (stocks.length === 0) {
+    console.warn('[Ingestion] No active ISSI stocks found. Run ISSI universe refresh first.');
+    return { total: 0, completed: 0, failed: 0, skipped: 0, errors: [] };
+  }
+
+  console.log(`[Ingestion] Starting history ingestion for ${stocks.length} ISSI stocks...`);
+
+  const progress: IngestionProgress = {
+    total: stocks.length,
+    completed: 0,
+    failed: 0,
+    skipped: 0,
+    errors: [],
+  };
+
+  for (let i = 0; i < stocks.length; i++) {
+    const stock = stocks[i];
+
+    try {
+      const result = await ingestStockHistory(stock.stock_code, maxDays);
+
+      if (result.recordsInserted > 0) {
+        progress.completed++;
+        console.log(
+          `[Ingestion] [${i + 1}/${stocks.length}] ${stock.stock_code}: ${result.recordsInserted} records ` +
+          `(${result.fromDate} to ${result.toDate})`
+        );
+      } else {
+        progress.skipped++;
+        console.log(`[Ingestion] [${i + 1}/${stocks.length}] ${stock.stock_code}: already up to date`);
+      }
+    } catch (error) {
+      progress.failed++;
+      const errMsg = error instanceof Error ? error.message : String(error);
+      progress.errors.push({ code: stock.stock_code, error: errMsg });
+      console.error(`[Ingestion] [${i + 1}/${stocks.length}] ${stock.stock_code}: FAILED - ${errMsg}`);
+    }
+
+    // Report progress
+    if (onProgress) {
+      onProgress({ ...progress });
+    }
+
+    // Rate limit delay between stocks
+    if (i < stocks.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, batchDelay));
+    }
+  }
+
+  console.log(
+    `[Ingestion] Complete. Success: ${progress.completed}, Skipped: ${progress.skipped}, ` +
+    `Failed: ${progress.failed} of ${progress.total}`
+  );
+
+  return progress;
+}
+
+/**
+ * Ingest historical data for a single stock.
+ * Performs incremental sync — only fetches data newer than what's in DB.
+ */
+export async function ingestStockHistory(
+  code: string,
+  maxDays: number = 2000
+): Promise<{
+  recordsInserted: number;
+  fromDate: string;
+  toDate: string;
+}> {
+  const db = getDb();
+  const adapterManager = getAdapterManager();
+  const upsert = upsertStockDaily(db);
+
+  // Check what data we already have
+  const latestDate = getLatestStockDate(db, code);
+
+  // Build fetch parameters
+  const today = new Date().toISOString().split('T')[0];
+  let fetchFrom: string | undefined;
+
+  if (latestDate) {
+    // Incremental: start from day after latest
+    const nextDay = new Date(latestDate);
+    nextDay.setDate(nextDay.getDate() + 1);
+    fetchFrom = nextDay.toISOString().split('T')[0];
+
+    // If latest date is today or later, skip
+    if (fetchFrom > today) {
+      return { recordsInserted: 0, fromDate: '', toDate: '' };
+    }
+  }
+
+  // Fetch from API
+  const history = await adapterManager.getStockHistory(code, {
+    from: fetchFrom,
+    to: today,
+    length: fetchFrom ? undefined : maxDays,
+  });
+
+  if (!history.items || history.items.length === 0) {
+    return { recordsInserted: 0, fromDate: '', toDate: '' };
+  }
+
+  // Insert into database using transaction for performance
+  const transaction = db.transaction(() => {
+    for (const item of history.items) {
+      upsert.run({
+        stock_code: code,
+        date: item.date,
+        open: item.open,
+        high: item.high,
+        low: item.low,
+        close: item.close,
+        volume: item.volume,
+        value: item.value,
+        frequency: item.frequency,
+        previous: item.previous,
+        change_val: item.change,
+        foreign_buy_shares: item.foreignBuyShares || 0,
+        foreign_sell_shares: item.foreignSellShares || 0,
+        net_foreign_shares: item.netForeignShares || 0,
+        foreign_buy_value: item.foreignBuyValue || 0,
+        foreign_sell_value: item.foreignSellValue || 0,
+        net_foreign_value: item.netForeignValue || 0,
+        listed_shares: item.listedShares || 0,
+        source: 'zapi',
+      });
+    }
+  });
+
+  transaction();
+
+  // Determine date range
+  const dates = history.items.map(i => i.date).sort();
+  const fromDate = dates[0] || '';
+  const toDate = dates[dates.length - 1] || '';
+
+  return {
+    recordsInserted: history.items.length,
+    fromDate,
+    toDate,
+  };
+}
+
+/**
+ * Ingest today's stock summary for all stocks (lighter than full history).
+ * Useful for daily refresh.
+ */
+export async function ingestDailySummary(date?: string): Promise<{
+  recordsInserted: number;
+}> {
+  const adapterManager = getAdapterManager();
+  const db = getDb();
+  const upsert = upsertStockDaily(db);
+
+  // Fetch all stock summaries for the date
+  const allSummaries: StockSummary[] = [];
+  let start = 0;
+  const batchSize = 1000;
+
+  while (true) {
+    const batch = await adapterManager.getStockSummary({
+      date,
+      length: batchSize,
+      start,
+    });
+
+    allSummaries.push(...batch);
+
+    if (batch.length < batchSize) break;
+    start += batchSize;
+
+    // Small delay between pagination requests
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+
+  if (allSummaries.length === 0) {
+    return { recordsInserted: 0 };
+  }
+
+  // Insert using transaction
+  const transaction = db.transaction(() => {
+    for (const item of allSummaries) {
+      const dateStr = item.date ? item.date.split('T')[0] : date || new Date().toISOString().split('T')[0];
+
+      upsert.run({
+        stock_code: item.stockCode,
+        date: dateStr,
+        open: item.openPrice,
+        high: item.high,
+        low: item.low,
+        close: item.close,
+        volume: item.volume,
+        value: item.value,
+        frequency: item.frequency,
+        previous: item.previous,
+        change_val: item.change,
+        foreign_buy_shares: item.foreignBuy || 0,
+        foreign_sell_shares: item.foreignSell || 0,
+        net_foreign_shares: (item.foreignBuy || 0) - (item.foreignSell || 0),
+        foreign_buy_value: 0, // Not available from stock-summary
+        foreign_sell_value: 0,
+        net_foreign_value: 0,
+        listed_shares: item.listedShares || 0,
+        source: 'zapi',
+      });
+    }
+  });
+
+  transaction();
+
+  console.log(`[Ingestion] Daily summary: ${allSummaries.length} stocks ingested for ${date || 'latest'}`);
+
+  return { recordsInserted: allSummaries.length };
+}
+
+/**
+ * Ingest foreign flow data for a specific date
+ */
+export async function ingestForeignFlow(date?: string): Promise<{
+  recordsInserted: number;
+}> {
+  const adapterManager = getAdapterManager();
+  const db = getDb();
+
+  const upsert = db.prepare(`
+    INSERT INTO foreign_flow_daily (
+      stock_code, date, close, volume, value,
+      foreign_buy_shares, foreign_sell_shares, net_foreign_shares, source
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'zapi')
+    ON CONFLICT(stock_code, date) DO UPDATE SET
+      close = excluded.close,
+      volume = excluded.volume,
+      value = excluded.value,
+      foreign_buy_shares = excluded.foreign_buy_shares,
+      foreign_sell_shares = excluded.foreign_sell_shares,
+      net_foreign_shares = excluded.net_foreign_shares,
+      fetched_at = datetime('now')
+  `);
+
+  // Fetch all foreign flow data
+  const allFlows: ForeignFlow[] = [];
+  let start = 0;
+  const batchSize = 200;
+
+  while (true) {
+    const batch = await adapterManager.getForeignFlow({
+      date,
+      sort: 'net',
+      length: batchSize,
+      // Note: Zapi uses start parameter
+    });
+
+    allFlows.push(...batch);
+
+    // Foreign flow returns max 200, check if we need more
+    if (batch.length < batchSize) break;
+    start += batchSize;
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+
+  if (allFlows.length === 0) {
+    return { recordsInserted: 0 };
+  }
+
+  const transaction = db.transaction(() => {
+    for (const item of allFlows) {
+      const dateStr = item.date ? item.date.split('T')[0] : date || new Date().toISOString().split('T')[0];
+
+      upsert.run(
+        item.code,
+        dateStr,
+        item.close,
+        item.volume,
+        item.value,
+        item.foreignBuyShares,
+        item.foreignSellShares,
+        item.netForeignShares
+      );
+    }
+  });
+
+  transaction();
+
+  console.log(`[Ingestion] Foreign flow: ${allFlows.length} records ingested for ${date || 'latest'}`);
+
+  return { recordsInserted: allFlows.length };
+}
+
+/**
+ * Get ingestion stats from database
+ */
+export function getIngestionStats(): {
+  totalStocks: number;
+  totalRecords: number;
+  dateRange: { earliest: string; latest: string } | null;
+  lastSync: string | null;
+} {
+  const db = getDb();
+
+  const stockCount = db.prepare(
+    'SELECT COUNT(DISTINCT stock_code) as cnt FROM stock_daily'
+  ).get() as { cnt: number };
+
+  const recordCount = db.prepare(
+    'SELECT COUNT(*) as cnt FROM stock_daily'
+  ).get() as { cnt: number };
+
+  const dateRange = db.prepare(
+    'SELECT MIN(date) as earliest, MAX(date) as latest FROM stock_daily'
+  ).get() as { earliest: string | null; latest: string | null };
+
+  const lastSync = db.prepare(
+    "SELECT value FROM app_config WHERE key = 'last_full_sync'"
+  ).get() as { value: string } | undefined;
+
+  return {
+    totalStocks: stockCount.cnt,
+    totalRecords: recordCount.cnt,
+    dateRange: dateRange.earliest ? {
+      earliest: dateRange.earliest,
+      latest: dateRange.latest || '',
+    } : null,
+    lastSync: lastSync?.value || null,
+  };
+}
