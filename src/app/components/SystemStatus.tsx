@@ -55,7 +55,7 @@ export default function SystemStatus() {
         <div className={`${styles.banner} ${styles.bannerInfo}`}>
           <span className={styles.bannerBadgeInfo}>INFORMASI</span>
           <span>
-            <strong>Data Market Kosong:</strong> Database belum terisi histori saham. Klik "Ingesti Data 200D" untuk mengaktifkan seluruh modul.
+            <strong>Data Market Kosong:</strong> Database belum terisi histori saham. Klik &quot;Ingesti Data 200D&quot; untuk mengaktifkan seluruh modul.
           </span>
         </div>
       )}

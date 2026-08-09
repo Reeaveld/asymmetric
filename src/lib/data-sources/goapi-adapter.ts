@@ -16,6 +16,24 @@ import type {
   FinancialReportLink,
 } from './types';
 
+import { getWibDateString } from '../utils/timezone';
+
+export function parsePriceNumber(val: unknown): number {
+  if (typeof val === 'number') return isNaN(val) ? 0 : val;
+  if (!val) return 0;
+  let s = String(val).trim();
+  if (s === '' || s === '-' || s === 'null' || s === 'undefined') return 0;
+  if (s.includes('.') && s.includes(',')) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (s.match(/^\d{1,3}(\.\d{3})+$/)) {
+    s = s.replace(/\./g, '');
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  }
+  const num = parseFloat(s);
+  return isNaN(num) ? 0 : num;
+}
+
 const BASE_URL = 'https://api.goapi.io/stock/idx';
 
 async function fetchGoApi<T>(
@@ -24,8 +42,8 @@ async function fetchGoApi<T>(
   retries: number = 3
 ): Promise<T> {
   const apiKey = process.env.GOAPI_KEY;
-  if (!apiKey) {
-    throw new Error('[GoAPI] GOAPI_KEY environment variable is not set. Register at https://goapi.io');
+  if (!apiKey || apiKey.includes('your_')) {
+    throw new Error('[GoAPI] GOAPI_KEY environment variable is not set or is a placeholder. Register at https://goapi.io');
   }
 
   const url = new URL(`${BASE_URL}${path}`);
@@ -83,11 +101,11 @@ async function fetchGoApi<T>(
 
 interface GoApiHistoricalItem {
   date: string;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
+  open: number | string;
+  high: number | string;
+  low: number | string;
+  close: number | string;
+  volume: number | string;
   [key: string]: unknown;
 }
 
@@ -116,31 +134,47 @@ export class GoApiAdapter implements DataSourceAdapter {
     length?: number;
     start?: number;
   }): Promise<StockSummary[]> {
-    // GoAPI has /prices endpoint but limited fields
-    // This is a reduced-quality fallback
     if (_options?.code) {
-      const data = await fetchGoApi<Record<string, unknown>>(`/prices`, {
+      const resData = await fetchGoApi<Record<string, unknown>>(`/prices`, {
         symbols: _options.code,
       });
-      // Transform as best we can — GoAPI price data is less detailed
-      const items = Array.isArray(data) ? data : [data];
-      return items.map((item: Record<string, unknown>) => ({
-        stockCode: String(item.ticker || item.symbol || _options.code),
-        stockName: String(item.company_name || item.name || ''),
-        date: new Date().toISOString(),
-        openPrice: Number(item.open || 0),
-        high: Number(item.high || 0),
-        low: Number(item.low || 0),
-        close: Number(item.close || item.price || 0),
-        previous: Number(item.previous || 0),
-        change: Number(item.change || 0),
-        volume: Number(item.volume || 0),
-        value: 0, // Not available from GoAPI
-        frequency: 0,
-        foreignBuy: 0,
-        foreignSell: 0,
-        listedShares: 0,
-      }));
+      
+      // Unwrap nested GoAPI response formats ({ results: [...] }, { data: [...] }, or [...])
+      let items: Record<string, unknown>[] = [];
+      if (Array.isArray(resData)) {
+        items = resData as Record<string, unknown>[];
+      } else if (resData && typeof resData === 'object') {
+        const inner = resData.results || resData.data || resData.prices || resData.items;
+        if (Array.isArray(inner)) {
+          items = inner as Record<string, unknown>[];
+        } else {
+          items = [resData];
+        }
+      }
+
+      return items.map((item: Record<string, unknown>) => {
+        const close = parsePriceNumber(item.close ?? item.last_price ?? item.last ?? item.price ?? 0);
+        const prev = parsePriceNumber(item.previous ?? item.previous_close ?? item.prev_close ?? 0);
+        const change = parsePriceNumber(item.change ?? (close && prev ? close - prev : 0));
+
+        return {
+          stockCode: String(item.ticker || item.symbol || item.code || _options.code).toUpperCase(),
+          stockName: String(item.company_name || item.name || ''),
+          date: getWibDateString(),
+          openPrice: parsePriceNumber(item.open ?? item.open_price ?? 0),
+          high: parsePriceNumber(item.high ?? item.high_price ?? 0),
+          low: parsePriceNumber(item.low ?? item.low_price ?? 0),
+          close,
+          previous: prev,
+          change,
+          volume: parsePriceNumber(item.volume ?? 0),
+          value: parsePriceNumber(item.value ?? 0),
+          frequency: parsePriceNumber(item.frequency ?? 0),
+          foreignBuy: 0,
+          foreignSell: 0,
+          listedShares: parsePriceNumber(item.listed_shares ?? item.shares ?? 0),
+        };
+      });
     }
     throw new Error('[GoAPI] Batch stock summary not efficiently supported. Use Zapi as primary.');
   }
@@ -161,17 +195,17 @@ export class GoApiAdapter implements DataSourceAdapter {
       from: options?.from || '',
       to: options?.to || '',
       count: items.length,
-      items: items.map(item => ({
+      items: (items || []).map(item => ({
         date: item.date,
-        open: item.open,
-        high: item.high,
-        low: item.low,
-        close: item.close,
-        volume: item.volume,
-        value: 0,
-        frequency: 0,
-        previous: 0,
-        change: 0,
+        open: parsePriceNumber(item.open),
+        high: parsePriceNumber(item.high),
+        low: parsePriceNumber(item.low),
+        close: parsePriceNumber(item.close),
+        volume: parsePriceNumber(item.volume),
+        value: parsePriceNumber(item.value ?? 0),
+        frequency: parsePriceNumber(item.frequency ?? 0),
+        previous: parsePriceNumber(item.previous ?? 0),
+        change: parsePriceNumber(item.change ?? 0),
         foreignBuyShares: 0,
         foreignSellShares: 0,
         netForeignShares: 0,
@@ -183,7 +217,7 @@ export class GoApiAdapter implements DataSourceAdapter {
     };
   }
 
-  async getIndexSummary(_options?: { date?: string }): Promise<IndexSummary[]> {
+  async getIndexSummary(): Promise<IndexSummary[]> {
     const data = await fetchGoApi<Record<string, unknown>[]>('/indices');
     return (data || []).map((item: Record<string, unknown>) => ({
       indexCode: String(item.code || item.symbol || ''),
@@ -213,26 +247,15 @@ export class GoApiAdapter implements DataSourceAdapter {
     }));
   }
 
-  async getBrokerSummary(_options?: {
-    date?: string;
-    length?: number;
-  }): Promise<BrokerSummary[]> {
+  async getBrokerSummary(): Promise<BrokerSummary[]> {
     throw new Error('[GoAPI] Broker summary endpoint not available. Use Zapi.');
   }
 
-  async getForeignFlow(_options?: {
-    date?: string;
-    code?: string;
-    sort?: string;
-    length?: number;
-  }): Promise<ForeignFlow[]> {
+  async getForeignFlow(): Promise<ForeignFlow[]> {
     throw new Error('[GoAPI] Foreign flow endpoint not available. Use Zapi.');
   }
 
-  async getExchangeMembers(_options?: {
-    code?: string;
-    view?: string;
-  }): Promise<Record<string, unknown>> {
+  async getExchangeMembers(): Promise<Record<string, unknown>> {
     throw new Error('[GoAPI] Exchange members endpoint not available. Use Zapi.');
   }
 
@@ -259,24 +282,15 @@ export class GoApiAdapter implements DataSourceAdapter {
     };
   }
 
-  async getCompanies(_options?: {
-    code?: string;
-    length?: number;
-    start?: number;
-  }): Promise<Record<string, unknown>[]> {
+  async getCompanies(): Promise<Record<string, unknown>[]> {
     return fetchGoApi<Record<string, unknown>[]>('/companies');
   }
 
-  async getFinancialReportLinks(
-    _year: number,
-    _options?: { period?: string; code?: string }
-  ): Promise<FinancialReportLink[]> {
+  async getFinancialReportLinks(): Promise<FinancialReportLink[]> {
     throw new Error('[GoAPI] Financial report links not available. Use Zapi.');
   }
 
-  async getMarketActivity(
-    _type: 'suspend' | 'relisting' | 'uma'
-  ): Promise<Record<string, unknown>> {
+  async getMarketActivity(): Promise<Record<string, unknown>> {
     throw new Error('[GoAPI] Market activity endpoint not available. Use Zapi.');
   }
 }

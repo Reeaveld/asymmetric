@@ -7,7 +7,9 @@
 import { analyzeFundamentals, type FundamentalMetrics } from './fundamental-analyzer';
 import { analyzeTechnicals, type TechnicalMetrics } from './technical-analyzer';
 import { analyzeBandarmology, type BandarmologyMetrics } from './bandarmology-analyzer';
+import { isOfficialDesStock } from './des-universe';
 import { getDb, ensureNarrativeTables } from '../db/connection';
+import { getWibDateString } from '../utils/timezone';
 import type { NarrativeAge, NarrativeDirection } from '../data-sources/types';
 
 // --- Types ---
@@ -75,7 +77,7 @@ export function calculateFullAnalysis(
   stockName?: string,
   threshold: number = 3.0
 ): FullAnalysisResult {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getWibDateString();
   const db = getDb();
 
   // --- Run all 4 analysis engines ---
@@ -250,10 +252,14 @@ export function calculateFullAnalysis(
   // --- Sharia Status ---
   let shariaStatus: 'COMPLIANT' | 'NON_COMPLIANT' | 'DATA_UNAVAILABLE' = 'DATA_UNAVAILABLE';
   try {
-    const issiRow = db.prepare(
-      'SELECT 1 FROM issi_constituents WHERE stock_code = ? AND is_active = 1 LIMIT 1'
-    ).get(stockCode);
-    if (issiRow) shariaStatus = 'COMPLIANT';
+    if (!isOfficialDesStock(stockCode)) {
+      shariaStatus = 'NON_COMPLIANT';
+    } else {
+      const issiRow = db.prepare(
+        'SELECT 1 FROM issi_constituents WHERE stock_code = ? AND is_active = 1 LIMIT 1'
+      ).get(stockCode);
+      shariaStatus = issiRow ? 'COMPLIANT' : 'NON_COMPLIANT';
+    }
   } catch {
     // table might not exist
   }

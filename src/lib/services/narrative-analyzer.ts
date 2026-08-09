@@ -13,6 +13,7 @@ import {
   ensureNarrativeTables,
 } from '../db/connection';
 import { getSourceTier } from './news-collector';
+import { getWibDateString } from '../utils/timezone';
 import type {
   NarrativeAnalysis,
   NarrativeCatalyst,
@@ -328,7 +329,7 @@ export async function analyzeStockNarrative(
   const analysis: NarrativeAnalysis = {
     code: stockCode,
     name: stockName || stockCode,
-    date: new Date().toISOString().split('T')[0],
+    date: getWibDateString(),
     narrativeStrength,
     narrativeSummary,
     narrativeDirection: llmResult ? llmResult.narrative_direction : null,

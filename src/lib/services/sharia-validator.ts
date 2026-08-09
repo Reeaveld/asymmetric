@@ -5,8 +5,9 @@
 // ============================================================================
 
 import type { ShariaValidation, ShariaStatus } from '../data-sources/types';
-import { isInIssi, getCurrentIssiStocks } from './issi-universe';
+import { isInIssi, getCurrentIssiStocks } from './des-universe';
 import { getDb } from '../db/connection';
+import { getWibDateString } from '../utils/timezone';
 
 // DSN-MUI Financial Thresholds
 const MAX_INTEREST_BEARING_DEBT_TO_ASSETS = 0.45; // 45%
@@ -75,12 +76,6 @@ export function validateShariaCompliance(stockCode: string): ShariaValidation {
         );
         status = 'NON_COMPLIANT';
       }
-    } else {
-      // Data not available for this check
-      if (status !== 'NON_COMPLIANT') {
-        // Only set to DATA_UNAVAILABLE if not already non-compliant
-        // A stock can be non-compliant AND have unavailable data
-      }
     }
 
     // Check non-halal income / total revenue ≤ 10%
@@ -101,13 +96,9 @@ export function validateShariaCompliance(stockCode: string): ShariaValidation {
         status = 'NON_COMPLIANT';
       }
     }
-    // Non-halal income is often not separately reported — this is expected
-    // Don't flag as DATA_UNAVAILABLE for this alone
   } else {
     // No financial data at all
     if (inIssi) {
-      // Stock is in ISSI (which means OJK already validated it), but we can't double-check
-      // Keep as COMPLIANT based on ISSI membership, but note the limitation
       failureReasons.push(
         'Data laporan keuangan belum tersedia untuk validasi rasio keuangan. ' +
         'Status syariah berdasarkan keanggotaan ISSI saja.'
@@ -125,7 +116,7 @@ export function validateShariaCompliance(stockCode: string): ShariaValidation {
   return {
     code: stockCode,
     status,
-    lastVerifiedDate: issiInfo?.last_verified || new Date().toISOString().split('T')[0],
+    lastVerifiedDate: issiInfo?.last_verified || getWibDateString(),
     issiPeriod: issiInfo?.issi_period || 'Tidak tersedia',
     inIssiList: inIssi,
     debtRatio,

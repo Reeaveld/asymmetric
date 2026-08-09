@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { getDb } from '../db/connection';
+import { getWibDateString } from '../utils/timezone';
 
 // --- Types ---
 
@@ -200,7 +201,7 @@ function calcStochastic(data: OHLCVRow[], kPeriod: number = 14, dPeriod: number 
 
 export function analyzeTechnicals(stockCode: string): TechnicalMetrics {
   const db = getDb();
-  const today = new Date().toISOString().split('T')[0];
+  const today = getWibDateString();
   const MINIMUM_DATA_POINTS = 50; // Minimum for meaningful analysis
 
   // Fetch OHLCV data, newest first

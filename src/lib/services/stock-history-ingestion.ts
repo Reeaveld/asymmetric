@@ -7,6 +7,7 @@
 import { getAdapterManager } from '../data-sources/adapter-manager';
 import { getDb, upsertStockDaily, getLatestStockDate } from '../db/connection';
 import { getCurrentIssiStocks } from './issi-universe';
+import { getWibDateString, toWibDateString } from '../utils/timezone';
 import type { StockSummary, ForeignFlow } from '../data-sources/types';
 
 interface IngestionProgress {
@@ -109,14 +110,14 @@ export async function ingestStockHistory(
   const latestDate = getLatestStockDate(db, code);
 
   // Build fetch parameters
-  const today = new Date().toISOString().split('T')[0];
+  const today = getWibDateString();
   let fetchFrom: string | undefined;
 
   if (latestDate) {
     // Incremental: start from day after latest
     const nextDay = new Date(latestDate);
     nextDay.setDate(nextDay.getDate() + 1);
-    fetchFrom = nextDay.toISOString().split('T')[0];
+    fetchFrom = toWibDateString(nextDay);
 
     // If latest date is today or later, skip
     if (fetchFrom > today) {
@@ -215,7 +216,7 @@ export async function ingestDailySummary(date?: string): Promise<{
   // Insert using transaction
   const transaction = db.transaction(() => {
     for (const item of allSummaries) {
-      const dateStr = item.date ? item.date.split('T')[0] : date || new Date().toISOString().split('T')[0];
+      const dateStr = item.date ? toWibDateString(item.date) : date || getWibDateString();
 
       upsert.run({
         stock_code: item.stockCode,
@@ -274,7 +275,6 @@ export async function ingestForeignFlow(date?: string): Promise<{
 
   // Fetch all foreign flow data
   const allFlows: ForeignFlow[] = [];
-  let start = 0;
   const batchSize = 200;
 
   while (true) {
@@ -282,14 +282,11 @@ export async function ingestForeignFlow(date?: string): Promise<{
       date,
       sort: 'net',
       length: batchSize,
-      // Note: Zapi uses start parameter
     });
 
     allFlows.push(...batch);
 
-    // Foreign flow returns max 200, check if we need more
     if (batch.length < batchSize) break;
-    start += batchSize;
     await new Promise(resolve => setTimeout(resolve, 500));
   }
 
@@ -299,7 +296,7 @@ export async function ingestForeignFlow(date?: string): Promise<{
 
   const transaction = db.transaction(() => {
     for (const item of allFlows) {
-      const dateStr = item.date ? item.date.split('T')[0] : date || new Date().toISOString().split('T')[0];
+      const dateStr = item.date ? toWibDateString(item.date) : date || getWibDateString();
 
       upsert.run(
         item.code,

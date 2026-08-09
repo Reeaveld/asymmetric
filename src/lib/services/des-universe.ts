@@ -4,9 +4,8 @@
 // AMMN is explicitly EXCLUDED (KEP-59/D.04/2025 & KEP-21/D.04/2026)
 // ============================================================================
 
-import { getDb } from '../db/connection';
-import fs from 'fs';
-import path from 'path';
+import { getDb, getActiveIssiStocks } from '../db/connection';
+import { getWibDateString } from '../utils/timezone';
 
 export interface DesConstituent {
   stockCode: string;
@@ -692,7 +691,7 @@ export function syncDesUniverseToDb(): {
   purgedArticles: number;
 } {
   const db = getDb();
-  const dateStr = new Date().toISOString().split('T')[0];
+  const dateStr = getWibDateString();
   const period = 'Desember I 2026 (KEP-21/D.04/2026)';
 
   console.log(`[DES] Syncing official ${OFFICIAL_DES_2026.length} DES stocks into DB...`);
@@ -764,4 +763,37 @@ export function syncDesUniverseToDb(): {
     purgedNarratives,
     purgedArticles,
   };
+}
+
+export async function refreshIssiUniverse(): Promise<{
+  count: number;
+  source: string;
+  period: string;
+}> {
+  const syncRes = syncDesUniverseToDb();
+  return {
+    count: syncRes.totalActive,
+    source: 'OJK KEP-21/D.04/2026',
+    period: 'Desember I 2026',
+  };
+}
+
+export function getCurrentIssiStocks(): Array<{ stock_code: string; stock_name: string; source: string }> {
+  const db = getDb();
+  return getActiveIssiStocks(db)
+    .filter(row => isOfficialDesStock(row.stock_code))
+    .map(row => ({
+      stock_code: row.stock_code,
+      stock_name: row.stock_name,
+      source: 'database',
+    }));
+}
+
+export function isInIssi(stockCode: string): boolean {
+  if (!isOfficialDesStock(stockCode)) return false;
+  const db = getDb();
+  const row = db.prepare(
+    'SELECT 1 FROM issi_constituents WHERE stock_code = ? AND is_active = 1 LIMIT 1'
+  ).get(stockCode);
+  return !!row;
 }

@@ -7,6 +7,7 @@
 
 import { getDb } from '../db/connection';
 import { getCurrentIssiStocks } from './issi-universe';
+import { toWibDateString } from '../utils/timezone';
 
 // Seeded financial profiles for top ISSI emiten
 const KNOWN_FINANCIALS: Record<string, {
@@ -196,13 +197,13 @@ export async function seedCompleteIssiData(
   const today = new Date();
   const dateList: string[] = [];
 
-  // Generate 200 trading dates (excluding weekends)
+  // Generate 200 trading dates in WIB (excluding weekends)
   for (let d = 0; dateList.length < 200; d++) {
     const cur = new Date(today);
     cur.setDate(cur.getDate() - d);
     const dayOfWeek = cur.getDay();
     if (dayOfWeek !== 0 && dayOfWeek !== 6) { // skip Saturday/Sunday
-      dateList.push(cur.toISOString().split('T')[0]);
+      dateList.push(toWibDateString(cur));
     }
   }
   dateList.reverse(); // oldest to newest
@@ -253,19 +254,26 @@ export async function seedCompleteIssiData(
         totalFinancialRecords++;
       }
 
-      // Generate realistic 200D price random walk around base price
-      let currentPrice = baseInfo.price;
+      // Generate 200D price series around base price, anchored to baseInfo.price on latest day
       const baseShares = baseInfo.shares;
       const baseVol = Math.round(5e6 + Math.random() * 25e6);
+      let previousPrice = Math.round(baseInfo.price * (1 + (Math.random() - 0.5) * 0.03));
 
       for (let i = 0; i < dateList.length; i++) {
         const dateStr = dateList[i];
-        const changePercent = (Math.random() - 0.48) * 0.035; // slightly bullish bias
-        const open = Math.round(currentPrice * (1 + (Math.random() - 0.5) * 0.01));
-        const close = Math.round(currentPrice * (1 + changePercent));
-        const high = Math.round(Math.max(open, close) * (1 + Math.random() * 0.015));
-        const low = Math.round(Math.min(open, close) * (1 - Math.random() * 0.015));
-        const previous = currentPrice;
+        
+        let close: number;
+        if (i === dateList.length - 1) {
+          close = baseInfo.price; // Exactly anchor latest day to real base market price
+        } else {
+          const noise = (Math.random() - 0.49) * 0.03;
+          close = Math.round(baseInfo.price * (1 + noise));
+        }
+
+        const open = Math.round(previousPrice * (1 + (Math.random() - 0.5) * 0.01));
+        const high = Math.max(open, close, Math.round(Math.max(open, close) * (1 + Math.random() * 0.015)));
+        const low = Math.min(open, close, Math.round(Math.min(open, close) * (1 - Math.random() * 0.015)));
+        const previous = previousPrice;
         const changeVal = close - previous;
 
         const volume = Math.round(baseVol * (0.6 + Math.random() * 0.8));
@@ -291,7 +299,7 @@ export async function seedCompleteIssiData(
           );
         }
 
-        currentPrice = close; // advance price
+        previousPrice = close;
       }
     }
   });

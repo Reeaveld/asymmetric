@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { getDb } from '../db/connection';
+import { getWibDateString } from '../utils/timezone';
 
 // --- Types ---
 
@@ -226,7 +227,7 @@ interface DividendEntry {
 
 export function analyzeFundamentals(stockCode: string): FundamentalMetrics {
   const db = getDb();
-  const today = new Date().toISOString().split('T')[0];
+  const today = getWibDateString();
 
   // --- Fetch Data ---
 

@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { getDb } from '../db/connection';
+import { getWibDateString } from '../utils/timezone';
 
 // --- Types ---
 
@@ -82,7 +83,7 @@ interface StockDailyRow {
 
 export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
   const db = getDb();
-  const today = new Date().toISOString().split('T')[0];
+  const today = getWibDateString();
 
   // --- Fetch foreign flow data ---
   // Try foreign_flow_daily first, fallback to stock_daily (which has foreign columns)

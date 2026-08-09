@@ -20,6 +20,9 @@ import type {
   FinancialReportLink,
 } from './types';
 
+import { parsePriceNumber } from './goapi-adapter';
+import { getWibDateString } from '../utils/timezone';
+
 const BASE_URL = 'https://api.zpi.web.id/v1/finance:idx';
 
 // Rate limiter: 60 req/min for free tier
@@ -29,7 +32,6 @@ class RateLimiter {
   private readonly windowMs: number;
 
   constructor(maxRequests: number = 55, windowMs: number = 60000) {
-    // Use 55 instead of 60 for safety margin
     this.maxRequests = maxRequests;
     this.windowMs = windowMs;
   }
@@ -40,7 +42,7 @@ class RateLimiter {
 
     if (this.timestamps.length >= this.maxRequests) {
       const oldestInWindow = this.timestamps[0];
-      const waitTime = this.windowMs - (now - oldestInWindow) + 100; // +100ms buffer
+      const waitTime = this.windowMs - (now - oldestInWindow) + 100;
       console.log(`[Zapi RateLimiter] Throttling: waiting ${waitTime}ms`);
       await new Promise(resolve => setTimeout(resolve, waitTime));
     }
@@ -57,8 +59,8 @@ async function fetchZapi<T>(
   retries: number = 3
 ): Promise<T> {
   const apiKey = process.env.ZAPI_KEY;
-  if (!apiKey) {
-    throw new Error('[Zapi] ZAPI_KEY environment variable is not set. Register at https://zpi.web.id/dashboard/keys');
+  if (!apiKey || apiKey.includes('xxxxxxxx')) {
+    throw new Error('[Zapi] ZAPI_KEY environment variable is not set or is a placeholder. Register at https://zpi.web.id/dashboard/keys');
   }
 
   await rateLimiter.waitIfNeeded();
@@ -296,22 +298,24 @@ export class ZapiAdapter implements DataSourceAdapter {
       start: options?.start ?? 0,
     });
 
-    return response.data.map(item => ({
-      stockCode: item.StockCode,
-      stockName: item.StockName,
-      date: item.Date,
-      openPrice: item.OpenPrice,
-      high: item.High,
-      low: item.Low,
-      close: item.Close,
-      previous: item.Previous,
-      change: item.Change,
-      volume: item.Volume,
-      value: item.Value,
-      frequency: item.Frequency,
-      foreignBuy: item.ForeignBuy,
-      foreignSell: item.ForeignSell,
-      listedShares: item.ListedShares,
+    const dataArr = Array.isArray(response) ? response : (response.data || []);
+
+    return dataArr.map((item: Record<string, unknown>) => ({
+      stockCode: String(item.StockCode ?? item.stockCode ?? item.code ?? '').toUpperCase(),
+      stockName: String(item.StockName ?? item.stockName ?? item.name ?? ''),
+      date: String(item.Date ?? item.date ?? getWibDateString()),
+      openPrice: parsePriceNumber(item.OpenPrice ?? item.openPrice ?? item.open ?? 0),
+      high: parsePriceNumber(item.High ?? item.high ?? 0),
+      low: parsePriceNumber(item.Low ?? item.low ?? 0),
+      close: parsePriceNumber(item.Close ?? item.close ?? item.price ?? 0),
+      previous: parsePriceNumber(item.Previous ?? item.previous ?? 0),
+      change: parsePriceNumber(item.Change ?? item.change ?? 0),
+      volume: parsePriceNumber(item.Volume ?? item.volume ?? 0),
+      value: parsePriceNumber(item.Value ?? item.value ?? 0),
+      frequency: parsePriceNumber(item.Frequency ?? item.frequency ?? 0),
+      foreignBuy: parsePriceNumber(item.ForeignBuy ?? item.foreignBuy ?? 0),
+      foreignSell: parsePriceNumber(item.ForeignSell ?? item.foreignSell ?? 0),
+      listedShares: parsePriceNumber(item.ListedShares ?? item.listedShares ?? 0),
     }));
   }
 
@@ -326,30 +330,32 @@ export class ZapiAdapter implements DataSourceAdapter {
       length: options?.length,
     });
 
+    const items = response.items || [];
+
     return {
-      code: response.code,
-      name: response.name,
-      from: response.from,
-      to: response.to,
-      count: response.count,
-      items: response.items.map((item): StockHistoryItem => ({
-        date: item.date,
-        open: item.open,
-        high: item.high,
-        low: item.low,
-        close: item.close,
-        volume: item.volume,
-        value: item.value,
-        frequency: item.frequency,
-        previous: item.previous,
-        change: item.change,
-        foreignBuyShares: item.foreignBuyShares,
-        foreignSellShares: item.foreignSellShares,
-        netForeignShares: item.netForeignShares,
-        foreignBuyValue: item.foreignBuyValue,
-        foreignSellValue: item.foreignSellValue,
-        netForeignValue: item.netForeignValue,
-        listedShares: item.listedShares,
+      code: response.code || code,
+      name: response.name || '',
+      from: response.from || options?.from || '',
+      to: response.to || options?.to || '',
+      count: response.count || items.length,
+      items: items.map((item: Record<string, unknown>): StockHistoryItem => ({
+        date: String(item.date || item.Date || ''),
+        open: parsePriceNumber(item.open ?? item.OpenPrice ?? item.openPrice ?? 0),
+        high: parsePriceNumber(item.high ?? item.High ?? 0),
+        low: parsePriceNumber(item.low ?? item.Low ?? 0),
+        close: parsePriceNumber(item.close ?? item.Close ?? 0),
+        volume: parsePriceNumber(item.volume ?? item.Volume ?? 0),
+        value: parsePriceNumber(item.value ?? item.Value ?? 0),
+        frequency: parsePriceNumber(item.frequency ?? item.Frequency ?? 0),
+        previous: parsePriceNumber(item.previous ?? item.Previous ?? 0),
+        change: parsePriceNumber(item.change ?? item.Change ?? 0),
+        foreignBuyShares: parsePriceNumber(item.foreignBuyShares ?? item.ForeignBuyShares ?? 0),
+        foreignSellShares: parsePriceNumber(item.foreignSellShares ?? item.ForeignSellShares ?? 0),
+        netForeignShares: parsePriceNumber(item.netForeignShares ?? item.NetForeignShares ?? 0),
+        foreignBuyValue: parsePriceNumber(item.foreignBuyValue ?? item.ForeignBuyValue ?? 0),
+        foreignSellValue: parsePriceNumber(item.foreignSellValue ?? item.ForeignSellValue ?? 0),
+        netForeignValue: parsePriceNumber(item.netForeignValue ?? item.NetForeignValue ?? 0),
+        listedShares: parsePriceNumber(item.listedShares ?? item.ListedShares ?? 0),
       })),
     };
   }
@@ -376,7 +382,7 @@ export class ZapiAdapter implements DataSourceAdapter {
     }));
   }
 
-  async getIndexConstituents(_indexCode: string): Promise<IndexConstituent[]> {
+  async getIndexConstituents(): Promise<IndexConstituent[]> {
     // Zapi does NOT have a direct index constituent endpoint.
     // We fall back to GoAPI for this, or use a manual JSON list.
     // This method throws to trigger fallback behavior in AdapterManager.
