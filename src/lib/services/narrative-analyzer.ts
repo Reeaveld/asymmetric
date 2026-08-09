@@ -22,75 +22,15 @@ import type {
   NarrativeDirection,
 } from '../data-sources/types';
 
-// --- LLM Configuration ---
+import { callOpenRouter, DEFAULT_NEMOTRON_MODEL } from './openrouter-client';
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
-const LLM_MODEL_NAME = 'gemini-2.0-flash';
-
-interface GeminiResponse {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{
-        text?: string;
-      }>;
-    };
-  }>;
-  error?: {
-    message: string;
-    code: number;
-  };
-}
+const LLM_MODEL_NAME = DEFAULT_NEMOTRON_MODEL;
 
 /**
- * Call Gemini API with a prompt and return the text response
+ * Call OpenRouter Nemotron API with prompt and return text response
  */
-async function callGemini(prompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      '[NarrativeAnalyzer] GEMINI_API_KEY is not set. ' +
-      'Add your Gemini API key to .env.local to enable narrative analysis.'
-    );
-  }
-
-  const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ text: prompt }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-        topP: 0.8,
-        maxOutputTokens: 2048,
-        responseMimeType: 'application/json',
-      },
-    }),
-    signal: AbortSignal.timeout(60000),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => 'No response body');
-    throw new Error(`[Gemini] HTTP ${response.status}: ${errorText}`);
-  }
-
-  const data = (await response.json()) as GeminiResponse;
-
-  if (data.error) {
-    throw new Error(`[Gemini] API Error: ${data.error.message}`);
-  }
-
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
-    throw new Error('[Gemini] Empty response from API');
-  }
-
-  return text;
+async function callOpenRouterNarrative(prompt: string): Promise<string> {
+  return callOpenRouter(prompt, DEFAULT_NEMOTRON_MODEL);
 }
 
 // --- Narrative Age Classification ---
@@ -279,7 +219,7 @@ export async function analyzeStockNarrative(
 
   try {
     const prompt = buildAnalysisPrompt(stockCode, articles);
-    const llmResponse = await callGemini(prompt);
+    const llmResponse = await callOpenRouterNarrative(prompt);
 
     // Parse JSON response from LLM
     try {

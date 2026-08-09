@@ -257,3 +257,35 @@ CREATE TABLE IF NOT EXISTS narrative_analysis (
 CREATE INDEX IF NOT EXISTS idx_narrative_strength ON narrative_analysis(narrative_strength DESC);
 CREATE INDEX IF NOT EXISTS idx_narrative_date ON narrative_analysis(date DESC);
 CREATE INDEX IF NOT EXISTS idx_narrative_age ON narrative_analysis(narrative_age);
+
+-- ============================================================================
+-- Automated Price Validation & Source Reliability Metrics Tables
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS price_validation_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  stock_code TEXT NOT NULL,
+  date TEXT NOT NULL,
+  source TEXT NOT NULL,
+  close_price REAL NOT NULL,
+  previous_price REAL,
+  change_pct REAL,
+  status TEXT CHECK(status IN ('verified', 'single_source_valid', 'anomaly_rejected', 'all_sources_failed')),
+  reconciliation_method TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_price_val_code ON price_validation_logs(stock_code);
+CREATE INDEX IF NOT EXISTS idx_price_val_status ON price_validation_logs(status);
+
+CREATE TABLE IF NOT EXISTS data_source_metrics (
+  source_name TEXT PRIMARY KEY,
+  total_fetches INTEGER NOT NULL DEFAULT 0,
+  success_count INTEGER NOT NULL DEFAULT 0,
+  error_count INTEGER NOT NULL DEFAULT 0,
+  anomaly_count INTEGER NOT NULL DEFAULT 0,
+  last_success TEXT,
+  last_updated TEXT NOT NULL DEFAULT (datetime('now'))
+);
+

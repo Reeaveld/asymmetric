@@ -8,10 +8,19 @@ const fetcher = (url: string) => fetch(url).then(res => res.json());
 interface SystemStatusData {
   success: boolean;
   apiKeys: {
-    gemini: { configured: boolean; status: string };
+    openrouter: { configured: boolean; status: string; model: string };
     zapi: { configured: boolean; status: string };
     goapi: { configured: boolean; status: string };
+    yahoo: { configured: boolean; status: string };
   };
+  sourceReliabilityMetrics?: Array<{
+    source_name: string;
+    total_fetches: number;
+    success_count: number;
+    error_count: number;
+    anomaly_count: number;
+    last_success?: string;
+  }>;
   modules: {
     fundamental: { ready: boolean; note: string };
     technical: { ready: boolean; note: string };
@@ -35,18 +44,18 @@ export default function SystemStatus() {
 
   if (isLoading || error || !data?.success) return null;
 
-  const { apiKeys, modules, dataStats } = data;
-  const isGeminiMissing = !apiKeys.gemini.configured;
+  const { apiKeys, modules, dataStats, sourceReliabilityMetrics } = data;
+  const isOpenRouterMissing = !apiKeys.openrouter?.configured;
   const isDataEmpty = dataStats.stockDailyRows === 0;
 
   return (
     <div className={styles.container}>
       {/* Warning Banners */}
-      {isGeminiMissing && (
+      {isOpenRouterMissing && (
         <div className={`${styles.banner} ${styles.bannerWarning}`}>
           <span className={styles.bannerBadge}>PERINGATAN</span>
           <span>
-            <strong>LLM Narrative Tidak Aktif:</strong> GEMINI_API_KEY belum terkonfigurasi. Modul Narasi akan menampilkan data eksplisit tidak tersedia (tanpa skor palsu).
+            <strong>LLM Narrative Tidak Aktif:</strong> OPENROUTER_API_KEY belum terkonfigurasi. Modul Narasi membutuhkan key OpenRouter (Model: Nemotron-3 Super 120B).
           </span>
         </div>
       )}

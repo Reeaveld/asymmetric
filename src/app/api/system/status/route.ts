@@ -1,21 +1,24 @@
 // ============================================================================
-// GET /api/system/status — System Health & API Key Diagnosis
+// GET /api/system/status — System Health, OpenRouter Diagnosis & Reliability Metrics
 // Returns true readiness of all modules and data sources (no fake data)
 // ============================================================================
 
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { getDb } from '@/lib/db/connection';
+import { runControlGroupPriceTest } from '@/lib/services/automated-price-tester';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const db = getDb();
+    const searchParams = request.nextUrl.searchParams;
+    const shouldRunControlTest = searchParams.get('test_control') === '1';
 
     // Key checks
-    const geminiKey = process.env.GEMINI_API_KEY || '';
+    const openrouterKey = process.env.OPENROUTER_API_KEY || '';
     const zapiKey = process.env.ZAPI_KEY || '';
     const goapiKey = process.env.GOAPI_KEY || '';
 
-    const hasGemini = geminiKey.length > 10 && !geminiKey.includes('your_');
+    const hasOpenRouter = openrouterKey.length > 10 && !openrouterKey.includes('your_');
     const hasZapi = zapiKey.length > 5 && !zapiKey.includes('xxxxxxxx');
     const hasGoapi = goapiKey.length > 5 && !goapiKey.includes('your_');
 
@@ -38,24 +41,42 @@ export async function GET() {
       // Table might not exist yet
     }
 
+    // Data Source Metrics
+    let sourceMetrics: Array<Record<string, unknown>> = [];
+    try {
+      sourceMetrics = db.prepare(`
+        SELECT source_name, total_fetches, success_count, error_count, anomaly_count, last_success
+        FROM data_source_metrics
+      `).all() as Array<Record<string, unknown>>;
+    } catch {
+      // Metrics table created on first test run
+    }
+
     // Module readiness
     const fundamentalReady = financialCount > 0 || stockDailyCount > 0;
     const technicalReady = stockDailyCount >= 50;
     const bandarmologyReady = foreignFlowCount > 0 || stockDailyCount > 0;
-    const narrativeReady = hasGemini && newsCount > 0;
+    const narrativeReady = hasOpenRouter && newsCount > 0;
+
+    let controlTestResults = null;
+    if (shouldRunControlTest) {
+      controlTestResults = await runControlGroupPriceTest();
+    }
 
     return NextResponse.json({
       success: true,
       apiKeys: {
-        gemini: { configured: hasGemini, status: hasGemini ? 'active' : 'missing' },
+        openrouter: { configured: hasOpenRouter, status: hasOpenRouter ? 'active' : 'missing', model: 'nvidia/nemotron-3-super-120b-a12b:free' },
         zapi: { configured: hasZapi, status: hasZapi ? 'active' : 'placeholder' },
         goapi: { configured: hasGoapi, status: hasGoapi ? 'active' : 'placeholder' },
+        yahoo: { configured: true, status: 'active (public_free)' },
       },
+      sourceReliabilityMetrics: sourceMetrics,
       modules: {
-        fundamental: { ready: fundamentalReady, note: fundamentalReady ? 'Ready (computed from DB)' : 'Membutuhkan data keuangan / OHLCV' },
+        fundamental: { ready: fundamentalReady, note: fundamentalReady ? 'Ready' : 'Membutuhkan data keuangan / OHLCV' },
         technical: { ready: technicalReady, note: technicalReady ? 'Ready' : `Membutuhkan minimal 50 hari data OHLCV (${stockDailyCount} hari tersimpan)` },
         bandarmology: { ready: bandarmologyReady, note: bandarmologyReady ? 'Ready' : 'Membutuhkan ingesti data foreign flow' },
-        narrative: { ready: narrativeReady, note: narrativeReady ? 'Ready' : hasGemini ? 'Belum ada artikel berita' : 'GEMINI_API_KEY belum dikonfigurasi' },
+        narrative: { ready: narrativeReady, note: narrativeReady ? 'Ready (Nemotron LLM)' : hasOpenRouter ? 'Belum ada artikel berita' : 'OPENROUTER_API_KEY belum dikonfigurasi' },
       },
       dataStats: {
         issiConstituents: issiCount,
@@ -65,6 +86,7 @@ export async function GET() {
         newsArticles: newsCount,
         narrativeAnalyses: narrativeCount,
       },
+      controlTestResults,
     });
   } catch (error) {
     return NextResponse.json(
@@ -72,6 +94,18 @@ export async function GET() {
         success: false,
         error: error instanceof Error ? error.message : 'Internal server error',
       },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST() {
+  try {
+    const summary = await runControlGroupPriceTest();
+    return NextResponse.json({ success: true, summary });
+  } catch (error) {
+    return NextResponse.json(
+      { success: false, error: error instanceof Error ? error.message : String(error) },
       { status: 500 }
     );
   }
