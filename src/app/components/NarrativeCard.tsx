@@ -68,6 +68,9 @@ export default function NarrativeCard({ narrative, rank, style }: NarrativeCardP
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - strengthVal);
 
+  // Extract unique media sources
+  const mediaSources = Array.from(new Set(narrative.sources.map(s => s.source)));
+
   return (
     <div
       className={styles.card}
@@ -93,6 +96,18 @@ export default function NarrativeCard({ narrative, rank, style }: NarrativeCardP
         </div>
       </div>
 
+      {/* Media Sources Bar */}
+      {mediaSources.length > 0 && (
+        <div className={styles.mediaPills}>
+          <span className={styles.mediaPillsLabel}>Sumber Berita:</span>
+          {mediaSources.map((s, idx) => (
+            <span key={idx} className={styles.mediaPill}>
+              {s}
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Score Gauge + Details */}
       <div className={styles.scoreSection}>
         <div className={styles.scoreGauge}>
@@ -115,11 +130,11 @@ export default function NarrativeCard({ narrative, rank, style }: NarrativeCardP
         </div>
         <div className={styles.scoreDetails}>
           <span className={styles.scoreLabel}>
-            {hasScore ? 'Narrative Strength' : 'LLM Tidak Aktif / Failed'}
+            {hasScore ? 'Narrative Strength' : 'Analisis Narasi Terkini'}
           </span>
           <div className={styles.crossSourceBar}>
             <span className={styles.crossSourceLabel}>
-              Cross-source: {(narrative.crossSourceConfirmation * 100).toFixed(0)}%
+              Konfirmasi Lintas Media: {(narrative.crossSourceConfirmation * 100).toFixed(0)}%
             </span>
             <div className={styles.crossSourceTrack}>
               <div
@@ -133,7 +148,7 @@ export default function NarrativeCard({ narrative, rank, style }: NarrativeCardP
 
       {/* Narrative Summary */}
       <div className={styles.summary}>
-        {narrative.narrativeSummary}
+        <p className={styles.summaryText}>{narrative.narrativeSummary}</p>
       </div>
 
       {/* Catalysts */}
@@ -169,7 +184,7 @@ export default function NarrativeCard({ narrative, rank, style }: NarrativeCardP
         >
           ▶
         </span>
-        {narrative.sources.length} sumber berita
+        Buka {narrative.sources.length} artikel berita terkait
         <span style={{ color: 'var(--text-muted)', marginLeft: 'auto' }}>
           {narrative.date}
         </span>
@@ -183,7 +198,7 @@ export default function NarrativeCard({ narrative, rank, style }: NarrativeCardP
               <div className={styles.sourceInfo}>
                 <span className={styles.sourceTitle}>
                   <a href={src.url} target="_blank" rel="noopener noreferrer">
-                    {src.title}
+                    {src.title} ↗
                   </a>
                 </span>
                 <span className={styles.sourceMeta}>

@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS narrative_analysis (
   stock_code TEXT NOT NULL,
   date TEXT NOT NULL,
   stock_name TEXT,
-  narrative_strength REAL NOT NULL,
+  narrative_strength REAL,
   narrative_summary TEXT NOT NULL,
   narrative_direction TEXT CHECK(narrative_direction IN ('bullish', 'bearish', 'mixed', 'neutral')),
   catalysts_json TEXT,     -- JSON array of NarrativeCatalyst objects

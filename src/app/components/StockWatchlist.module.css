@@ -100,13 +100,13 @@
 
 .table th {
   padding: 14px 16px;
-  background: rgba(29, 41, 81, 0.7);
+  background: rgba(15, 23, 42, 0.95);
   color: var(--accent-gold);
   font-weight: 700;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  border-bottom: var(--glass-border);
+  border-bottom: 1px solid rgba(233, 218, 168, 0.3);
   user-select: none;
   cursor: pointer;
 }
@@ -122,17 +122,17 @@
 .thAsymmetric { width: 150px; text-align: center; color: var(--accent-gold) !important; }
 
 .tr {
-  border-bottom: 1px solid rgba(233, 218, 168, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   cursor: pointer;
   transition: background var(--transition-fast);
 }
 
 .tr:hover {
-  background: rgba(233, 218, 168, 0.06);
+  background: rgba(233, 218, 168, 0.1);
 }
 
 .trHighlight {
-  background: rgba(233, 218, 168, 0.04);
+  background: rgba(233, 218, 168, 0.06);
 }
 
 .table td {
@@ -140,7 +140,7 @@
   vertical-align: middle;
 }
 
-.tdRank { text-align: center; color: var(--text-tertiary); font-size: 12px; }
+.tdRank { text-align: center; color: var(--text-tertiary); font-size: 13px; font-weight: 600; }
 
 .stockCell {
   display: flex;
@@ -149,18 +149,18 @@
 
 .code {
   font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 14px;
+  font-weight: 800;
+  font-size: 15px;
   color: var(--accent-gold);
 }
 
 .name {
-  font-size: 11.5px;
-  color: var(--text-tertiary);
+  font-size: 12.5px;
+  color: #e2e8f0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 200px;
+  max-width: 220px;
 }
 
 .priceCell {
@@ -168,6 +168,8 @@
   flex-direction: column;
   align-items: flex-end;
   font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .positive { color: #34d399; }

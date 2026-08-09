@@ -261,7 +261,7 @@ export function getStockDailyData(
  */
 export function getLatestStockDate(db: Database.Database, code: string): string | null {
   const row = db.prepare(
-    'SELECT MAX(date) as max_date FROM stock_daily WHERE stock_code = ?'
+    "SELECT MAX(date) as max_date FROM stock_daily WHERE stock_code = ? AND source != 'seeder'"
   ).get(code) as { max_date: string | null } | undefined;
   return row?.max_date || null;
 }
@@ -475,5 +475,36 @@ export function ensureNarrativeTables(db: Database.Database): void {
     } catch {
       // Column might already exist
     }
+  }
+
+  // Ensure narrative_analysis table narrative_strength permits NULL when LLM fails
+  try {
+    const tableInfo = db.prepare("PRAGMA table_info(narrative_analysis)").all() as { name: string; notnull: number }[];
+    const nsCol = tableInfo.find(c => c.name === 'narrative_strength');
+    if (nsCol && nsCol.notnull === 1) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS narrative_analysis_new (
+          stock_code TEXT NOT NULL,
+          date TEXT NOT NULL,
+          stock_name TEXT,
+          narrative_strength REAL,
+          narrative_summary TEXT NOT NULL,
+          narrative_direction TEXT CHECK(narrative_direction IN ('bullish', 'bearish', 'mixed', 'neutral')),
+          catalysts_json TEXT,
+          sources_json TEXT,
+          narrative_age TEXT CHECK(narrative_age IN ('breaking', 'fresh', 'recent', 'aging', 'stale')),
+          cross_source_confirmation REAL DEFAULT 0,
+          llm_model TEXT,
+          analyzed_at TEXT NOT NULL DEFAULT (datetime('now')),
+          PRIMARY KEY (stock_code, date)
+        );
+        INSERT OR IGNORE INTO narrative_analysis_new SELECT * FROM narrative_analysis;
+        DROP TABLE narrative_analysis;
+        ALTER TABLE narrative_analysis_new RENAME TO narrative_analysis;
+      `);
+      console.log('[DB] Migrated narrative_analysis table schema to allow NULL narrative_strength');
+    }
+  } catch {
+    // Ignore migration error if table doesn't exist yet
   }
 }

@@ -5,8 +5,9 @@
 // ============================================================================
 
 import { getAdapterManager } from '../data-sources/adapter-manager';
+import { YahooAdapter } from '../data-sources/yahoo-adapter';
 import { getDb, upsertStockDaily, getLatestStockDate } from '../db/connection';
-import { getCurrentIssiStocks } from './issi-universe';
+import { getCurrentIssiStocks } from './des-universe';
 import { getWibDateString, toWibDateString } from '../utils/timezone';
 import type { StockSummary, ForeignFlow } from '../data-sources/types';
 
@@ -16,6 +17,66 @@ interface IngestionProgress {
   failed: number;
   skipped: number;
   errors: { code: string; error: string }[];
+}
+
+/**
+ * Ingest live fundamental financial data for a stock from Yahoo/API
+ */
+export async function ingestStockFinancials(code: string): Promise<boolean> {
+  try {
+    const yahoo = new YahooAdapter();
+    const finData = await yahoo.getFinancialData(code);
+    if (!finData) return false;
+
+    const db = getDb();
+    db.prepare(`
+      INSERT INTO financial_data (
+        stock_code, year, period, total_assets, total_liabilities, total_equity,
+        interest_bearing_debt, revenue, cost_of_revenue, gross_profit,
+        operating_income, net_income, non_halal_income, earnings_per_share,
+        book_value_per_share, shares_outstanding, source_file, parse_confidence
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(stock_code, year, period) DO UPDATE SET
+        total_assets = excluded.total_assets,
+        total_liabilities = excluded.total_liabilities,
+        total_equity = excluded.total_equity,
+        interest_bearing_debt = excluded.interest_bearing_debt,
+        revenue = excluded.revenue,
+        cost_of_revenue = excluded.cost_of_revenue,
+        gross_profit = excluded.gross_profit,
+        operating_income = excluded.operating_income,
+        net_income = excluded.net_income,
+        earnings_per_share = excluded.earnings_per_share,
+        book_value_per_share = excluded.book_value_per_share,
+        shares_outstanding = excluded.shares_outstanding,
+        source_file = excluded.source_file,
+        parse_confidence = excluded.parse_confidence
+    `).run(
+      finData.code,
+      finData.year,
+      finData.period,
+      finData.totalAssets,
+      finData.totalLiabilities,
+      finData.totalEquity,
+      finData.interestBearingDebt,
+      finData.revenue,
+      finData.costOfRevenue,
+      finData.grossProfit,
+      finData.operatingIncome,
+      finData.netIncome,
+      finData.nonHalalIncome,
+      finData.earningsPerShare,
+      finData.bookValuePerShare,
+      finData.sharesOutstanding,
+      finData.sourceFile,
+      finData.parseConfidence
+    );
+
+    return true;
+  } catch (err) {
+    console.warn(`[Ingestion] Failed to ingest financials for ${code}:`, err);
+    return false;
+  }
 }
 
 /**
@@ -158,7 +219,7 @@ export async function ingestStockHistory(
         foreign_sell_value: item.foreignSellValue || 0,
         net_foreign_value: item.netForeignValue || 0,
         listed_shares: item.listedShares || 0,
-        source: 'zapi',
+        source: 'api',
       });
     }
   });

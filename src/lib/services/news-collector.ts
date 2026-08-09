@@ -18,46 +18,58 @@ interface RssSource {
 
 const RSS_SOURCES: RssSource[] = [
   {
-    name: 'Bisnis.com',
-    feedUrl: 'https://www.bisnis.com/rss/market',
-    tier: 1,
-    category: 'Pasar Modal',
-  },
-  {
-    name: 'CNBC Indonesia',
+    name: 'CNBC Indonesia Market',
     feedUrl: 'https://www.cnbcindonesia.com/market/rss',
     tier: 1,
-    category: 'Market',
+    category: 'sector',
   },
   {
-    name: 'Kontan.co.id',
-    feedUrl: 'https://www.kontan.co.id/rss/investasi',
+    name: 'CNBC Indonesia News',
+    feedUrl: 'https://www.cnbcindonesia.com/news/rss',
     tier: 1,
-    category: 'Investasi',
+    category: 'macro',
   },
   {
-    name: 'IDN Financials',
-    feedUrl: 'https://www.idnfinancials.com/rss',
+    name: 'CNN Indonesia Ekonomi',
+    feedUrl: 'https://www.cnnindonesia.com/ekonomi/rss',
+    tier: 1,
+    category: 'macro',
+  },
+  {
+    name: 'Detik Finance',
+    feedUrl: 'https://finance.detik.com/rss',
+    tier: 1,
+    category: 'sector',
+  },
+  {
+    name: 'Katadata Finansial',
+    feedUrl: 'https://katadata.co.id/rss/finansial',
     tier: 2,
-    category: 'Corporate',
+    category: 'macro',
+  },
+  {
+    name: 'Antara News Ekonomi',
+    feedUrl: 'https://www.antaranews.com/rss/ekonomi',
+    tier: 1,
+    category: 'sector',
+  },
+  {
+    name: 'Sindo Ekbis',
+    feedUrl: 'https://ekbis.sindonews.com/rss',
+    tier: 2,
+    category: 'corporate_action',
+  },
+  {
+    name: 'Republika Ekonomi',
+    feedUrl: 'https://www.republika.co.id/rss/ekonomi',
+    tier: 2,
+    category: 'macro',
   },
   {
     name: 'IDX Channel',
-    feedUrl: 'https://www.idxchannel.com/rss/saham',
+    feedUrl: 'https://www.idxchannel.com/rss',
     tier: 2,
-    category: 'Saham',
-  },
-  {
-    name: 'Investor Daily',
-    feedUrl: 'https://investor.id/rss/market-and-corporate',
-    tier: 1,
-    category: 'Corporate',
-  },
-  {
-    name: 'Katadata Financial',
-    feedUrl: 'https://katadata.co.id/rss/finansial',
-    tier: 2,
-    category: 'Finansial',
+    category: 'sector',
   },
 ];
 
@@ -67,12 +79,12 @@ const RSS_SOURCES: RssSource[] = [
 // We also maintain a list of known ISSI tickers to reduce false positives
 const TICKER_REGEX = /\b([A-Z]{4})\b/g;
 
-// Words that look like tickers but aren't
+// Words that look like 4-letter tickers but are common words/abbreviations
 const TICKER_BLACKLIST = new Set([
   'RUPS', 'IHSG', 'ISSI', 'IDXG', 'BUMN', 'BKPM', 'APBN', 'APBD',
-  'DPRD', 'KSSK', 'EMAS', 'OPEC', 'ASII', 'FIFA', 'NATO', 'UMKM',
+  'DPRD', 'KSSK', 'EMAS', 'OPEC', 'FIFA', 'NATO', 'UMKM',
   'EURO', 'ASIA', 'EMEA', 'CPNS', 'PPKM', 'HTTP', 'HTML', 'JSON',
-  'NULL', 'TRUE', 'FACE', 'UBER', 'META', 'BETA', 'BANK', 'FUND',
+  'NULL', 'TRUE', 'FACE', 'UBER', 'META', 'BETA', 'FUND',
   'BOND', 'CASH', 'DEBT', 'EDIT', 'FILE', 'GOLD', 'HALF', 'IDEA',
   'ITEM', 'JOIN', 'KEEP', 'LAND', 'LOAN', 'MAKE', 'NAME', 'OPEN',
   'PAID', 'RATE', 'SALE', 'TAKE', 'UNIT', 'VERY', 'WEEK', 'YEAR',
@@ -80,6 +92,37 @@ const TICKER_BLACKLIST = new Set([
   'HARI', 'OLEH', 'JUTA', 'SAAT', 'BAIK', 'AKAN', 'BISA', 'JADI',
   'NAIK', 'TURUN',
 ]);
+
+// Mapping of common Indonesian company names/keywords to official DES ticker symbols
+const COMPANY_NAME_MAP: Array<{ keyword: RegExp; code: string }> = [
+  { keyword: /sentul\s+city/i, code: 'BKSL' },
+  { keyword: /telkom\b|telekomunikasi\s+indonesia/i, code: 'TLKM' },
+  { keyword: /astra\s+international\b/i, code: 'ASII' },
+  { keyword: /astra\s+agro/i, code: 'AALI' },
+  { keyword: /indofood\s+cbp/i, code: 'ICBP' },
+  { keyword: /indofood\s+sukses|indofood\b/i, code: 'INDF' },
+  { keyword: /unilever/i, code: 'UNVR' },
+  { keyword: /adaro\b|alamtri/i, code: 'ADRO' },
+  { keyword: /aneka\s+tambang\b|antam\b/i, code: 'ANTM' },
+  { keyword: /bank\s+syariah\s+indonesia|bsi\b/i, code: 'BRIS' },
+  { keyword: /btpn\s+syariah/i, code: 'BTPS' },
+  { keyword: /bank\s+aladin/i, code: 'BANK' },
+  { keyword: /sumber\s+alfaria|alfamart/i, code: 'AMRT' },
+  { keyword: /kalbe\s+farma|kalbe\b/i, code: 'KLBF' },
+  { keyword: /perusahaan\s+gas\s+negara|pgn\b/i, code: 'PGAS' },
+  { keyword: /bukit\s+asam/i, code: 'PTBA' },
+  { keyword: /sido\s+muncul/i, code: 'SIDO' },
+  { keyword: /merdeka\s+copper/i, code: 'MDKA' },
+  { keyword: /bumi\s+resources\s+minerals/i, code: 'BRMS' },
+  { keyword: /bumi\s+resources/i, code: 'BUMI' },
+  { keyword: /medco\s+energi/i, code: 'MEDC' },
+  { keyword: /charoen\s+pokphand/i, code: 'CPIN' },
+  { keyword: /japfa\s+comfeed/i, code: 'JPFA' },
+  { keyword: /semen\s+indonesia/i, code: 'SMGR' },
+  { keyword: /indocement/i, code: 'INTP' },
+  { keyword: /timah\b/i, code: 'TINS' },
+  { keyword: /elnusa/i, code: 'ELSA' },
+];
 
 import { isOfficialDesStock } from './des-universe';
 
@@ -89,16 +132,24 @@ import { isOfficialDesStock } from './des-universe';
  * AMMN, AFPI, and non-DES entities are rejected and logged.
  */
 function extractStockCodes(text: string): string[] {
-  const matches = text.match(TICKER_REGEX) || [];
   const codes = new Set<string>();
 
+  // 1. Match company name aliases
+  for (const item of COMPANY_NAME_MAP) {
+    if (item.keyword.test(text)) {
+      if (isOfficialDesStock(item.code)) {
+        codes.add(item.code);
+      }
+    }
+  }
+
+  // 2. Match 4-letter uppercase tickers
+  const matches = text.match(TICKER_REGEX) || [];
   for (const match of matches) {
     const upper = match.toUpperCase();
     if (!TICKER_BLACKLIST.has(upper) && upper.length === 4) {
       if (isOfficialDesStock(upper)) {
         codes.add(upper);
-      } else {
-        console.log(`[NewsCollector] entitas ditolak — tidak terdaftar di DES: ${upper}`);
       }
     }
   }
@@ -182,22 +233,37 @@ interface ParsedRssItem {
 
 /**
  * Parse RSS/XML feed content into structured items
- * Uses basic regex parsing to avoid XML library dependency
+ * Supports both RSS <item> and Atom <entry> elements
  */
 function parseRssXml(xml: string): ParsedRssItem[] {
   const items: ParsedRssItem[] = [];
 
-  // Match <item>...</item> blocks
-  const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-  let itemMatch;
+  // Match <item>...</item> or <entry>...</entry> blocks
+  const blockRegex = /<(item|entry)[^>]*>([\s\S]*?)<\/\1>/gi;
+  let match;
 
-  while ((itemMatch = itemRegex.exec(xml)) !== null) {
-    const itemXml = itemMatch[1];
+  while ((match = blockRegex.exec(xml)) !== null) {
+    const blockXml = match[2];
 
-    const title = extractXmlTag(itemXml, 'title');
-    const link = extractXmlTag(itemXml, 'link');
-    const pubDate = extractXmlTag(itemXml, 'pubDate');
-    const description = extractXmlTag(itemXml, 'description');
+    const title = extractXmlTag(blockXml, 'title');
+    let link = extractXmlTag(blockXml, 'link');
+
+    // If link tag is self-closing Atom style: <link href="..." />
+    if (!link || link.trim() === '') {
+      const hrefMatch = blockXml.match(/<link[^>]+href=["']([^"']+)["']/i);
+      if (hrefMatch) {
+        link = hrefMatch[1];
+      }
+    }
+
+    const pubDate = extractXmlTag(blockXml, 'pubDate') ||
+      extractXmlTag(blockXml, 'published') ||
+      extractXmlTag(blockXml, 'updated') ||
+      extractXmlTag(blockXml, 'dc:date');
+
+    const description = extractXmlTag(blockXml, 'description') ||
+      extractXmlTag(blockXml, 'summary') ||
+      extractXmlTag(blockXml, 'content');
 
     if (title && link) {
       items.push({

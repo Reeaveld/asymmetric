@@ -17,6 +17,7 @@ import type {
 } from './types';
 import { ZapiAdapter } from './zapi-adapter';
 import { GoApiAdapter } from './goapi-adapter';
+import { YahooAdapter } from './yahoo-adapter';
 
 interface AdapterHealth {
   name: string;
@@ -30,6 +31,7 @@ interface AdapterHealth {
 export class AdapterManager {
   private primary: DataSourceAdapter;
   private fallback: DataSourceAdapter;
+  private tertiary: DataSourceAdapter;
   private healthMap: Map<string, AdapterHealth> = new Map();
   private logs: DataSourceLog[] = [];
   private logIdCounter = 0;
@@ -37,24 +39,18 @@ export class AdapterManager {
   constructor() {
     this.primary = new ZapiAdapter();
     this.fallback = new GoApiAdapter();
+    this.tertiary = new YahooAdapter();
 
-    this.healthMap.set(this.primary.name, {
-      name: this.primary.name,
-      available: true,
-      lastChecked: new Date().toISOString(),
-      consecutiveFailures: 0,
-      totalRequests: 0,
-      totalErrors: 0,
-    });
-
-    this.healthMap.set(this.fallback.name, {
-      name: this.fallback.name,
-      available: true,
-      lastChecked: new Date().toISOString(),
-      consecutiveFailures: 0,
-      totalRequests: 0,
-      totalErrors: 0,
-    });
+    for (const adapter of [this.primary, this.fallback, this.tertiary]) {
+      this.healthMap.set(adapter.name, {
+        name: adapter.name,
+        available: true,
+        lastChecked: new Date().toISOString(),
+        consecutiveFailures: 0,
+        totalRequests: 0,
+        totalErrors: 0,
+      });
+    }
   }
 
   private log(
@@ -103,8 +99,28 @@ export class AdapterManager {
   }
 
   /**
-   * Execute a method on primary adapter, falling back to secondary if primary fails.
-   * The method name must exist on both adapters.
+   * Check if an adapter result is empty or invalid (e.g. empty array or empty history items)
+   */
+  private isEmptyResult(result: unknown): boolean {
+    if (!result) return true;
+    if (Array.isArray(result)) {
+      return result.length === 0;
+    }
+    if (typeof result === 'object') {
+      const obj = result as Record<string, unknown>;
+      if ('items' in obj && Array.isArray(obj.items)) {
+        return obj.items.length === 0;
+      }
+      if ('data' in obj && Array.isArray(obj.data)) {
+        return obj.data.length === 0;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Execute a method on primary adapter, falling back to secondary/tertiary if primary fails or returns empty data.
+   * The method name must exist on the adapters.
    */
   private async withFallback<T>(
     methodName: string,
@@ -122,6 +138,9 @@ export class AdapterManager {
           throw new Error(`Method ${methodName} not found on primary adapter`);
         }
         const result = await (method as (...a: unknown[]) => Promise<T>).apply(this.primary, args);
+        if (this.isEmptyResult(result)) {
+          throw new Error(`Primary adapter returned empty result`);
+        }
         const elapsed = Date.now() - startTime;
         const count = Array.isArray(result) ? result.length : 1;
         this.log(this.primary.name, endpointLabel, 'success', elapsed, count);
@@ -142,6 +161,9 @@ export class AdapterManager {
         throw new Error(`Method ${methodName} not found on fallback adapter`);
       }
       const result = await (method as (...a: unknown[]) => Promise<T>).apply(this.fallback, args);
+      if (this.isEmptyResult(result)) {
+        throw new Error(`Fallback adapter returned empty result`);
+      }
       const elapsed = Date.now() - fallbackStart;
       const count = Array.isArray(result) ? result.length : 1;
       this.log(this.fallback.name, endpointLabel, 'fallback', elapsed, count);
@@ -151,12 +173,34 @@ export class AdapterManager {
       const elapsed = Date.now() - fallbackStart;
       const errMsg = error instanceof Error ? error.message : String(error);
       this.log(this.fallback.name, endpointLabel, 'error', elapsed, 0, errMsg);
-      throw new Error(
-        `[AdapterManager] Both primary and fallback failed for ${endpointLabel}. ` +
-        `Primary: ${this.primary.name}, Fallback: ${this.fallback.name}. ` +
-        `Last error: ${errMsg}`
-      );
+      console.warn(`[AdapterManager] Fallback (${this.fallback.name}) failed for ${endpointLabel}: ${errMsg}`);
     }
+
+    // Try tertiary (Yahoo Finance — free real market prices, no API key needed)
+    const tertiaryStart = Date.now();
+    try {
+      const method = (this.tertiary as unknown as Record<string, unknown>)[methodName];
+      if (typeof method === 'function') {
+        const result = await (method as (...a: unknown[]) => Promise<T>).apply(this.tertiary, args);
+        if (this.isEmptyResult(result)) {
+          throw new Error(`Tertiary adapter returned empty result`);
+        }
+        const elapsed = Date.now() - tertiaryStart;
+        const count = Array.isArray(result) ? result.length : 1;
+        this.log(this.tertiary.name, endpointLabel, 'fallback', elapsed, count);
+        console.info(`[AdapterManager] Used tertiary (${this.tertiary.name}) for ${endpointLabel}`);
+        return result;
+      }
+    } catch (tertiaryError) {
+      const elapsed = Date.now() - tertiaryStart;
+      const errMsg = tertiaryError instanceof Error ? tertiaryError.message : String(tertiaryError);
+      this.log(this.tertiary.name, endpointLabel, 'error', elapsed, 0, errMsg);
+      console.warn(`[AdapterManager] Tertiary (${this.tertiary.name}) failed for ${endpointLabel}: ${errMsg}`);
+    }
+
+    throw new Error(
+      `[AdapterManager] All adapters (Primary: ${this.primary.name}, Fallback: ${this.fallback.name}, Tertiary: ${this.tertiary.name}) failed for ${endpointLabel}.`
+    );
   }
 
   // --- Public API (mirrors DataSourceAdapter) ---

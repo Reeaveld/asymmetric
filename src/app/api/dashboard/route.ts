@@ -6,6 +6,7 @@
 
 import { NextResponse } from 'next/server';
 import { analyzeAllStocks, calculateFullAnalysis } from '@/lib/services/asymmetric-calculator';
+import { ingestStockHistory } from '@/lib/services/stock-history-ingestion';
 import { getDb } from '@/lib/db/connection';
 
 export async function GET(request: Request) {
@@ -16,8 +17,15 @@ export async function GET(request: Request) {
     const threshold = parseFloat(searchParams.get('threshold') || '3.0');
 
     if (code) {
+      const stockCode = code.toUpperCase();
+      try {
+        await ingestStockHistory(stockCode, 200);
+      } catch (ingestErr) {
+        console.warn(`[API /dashboard code=${stockCode}] Ingest warning:`, ingestErr);
+      }
+
       // Single stock detail query
-      const stockResult = calculateFullAnalysis(code.toUpperCase(), undefined, threshold);
+      const stockResult = calculateFullAnalysis(stockCode, undefined, threshold);
       return NextResponse.json({
         success: true,
         data: stockResult,

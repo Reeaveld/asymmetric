@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { getDb } from '../db/connection';
-import { getCurrentIssiStocks } from './issi-universe';
+import { getCurrentIssiStocks } from './des-universe';
 import { toWibDateString } from '../utils/timezone';
 
 // Seeded financial profiles for top ISSI emiten
@@ -31,10 +31,10 @@ const KNOWN_FINANCIALS: Record<string, {
   TLKM: {
     name: 'Telkom Indonesia (Persero) Tbk',
     sector: 'Infrastruktur',
-    price: 3650, shares: 99062216600,
+    price: 2710, shares: 99062216600,
     revenue: 149200000000000, netIncome: 24500000000000,
     equity: 156000000000000, assets: 287000000000000, liabilities: 131000000000000,
-    eps: 247.3, bvps: 1574.7, der: 0.84, roe: 0.157, pbv: 2.32, pe: 14.75,
+    eps: 247.3, bvps: 1574.7, der: 0.84, roe: 0.157, pbv: 1.72, pe: 10.95,
     dividends: [{ cashPerShare: 167.6, exDate: '2025-06-12' }],
   },
   ASII: {
@@ -49,80 +49,127 @@ const KNOWN_FINANCIALS: Record<string, {
   ICBP: {
     name: 'Indofood CBP Sukses Makmur Tbk',
     sector: 'Barang Konsumen Primer',
-    price: 11200, shares: 11661908000,
+    price: 7750, shares: 11661908000,
     revenue: 67900000000000, netIncome: 9800000000000,
     equity: 42500000000000, assets: 119000000000000, liabilities: 76500000000000,
-    eps: 840.3, bvps: 3644.4, der: 1.80, roe: 0.231, pbv: 3.07, pe: 13.33,
+    eps: 840.3, bvps: 3644.4, der: 1.80, roe: 0.231, pbv: 2.12, pe: 9.22,
     dividends: [{ cashPerShare: 480.0, exDate: '2025-07-02' }],
   },
   INDF: {
     name: 'Indofood Sukses Makmur Tbk',
     sector: 'Barang Konsumen Primer',
-    price: 6850, shares: 8780426500,
+    price: 7450, shares: 8780426500,
     revenue: 111600000000000, netIncome: 11400000000000,
     equity: 61200000000000, assets: 138000000000000, liabilities: 76800000000000,
-    eps: 1298.3, bvps: 6970.0, der: 1.25, roe: 0.186, pbv: 0.98, pe: 5.28,
+    eps: 1298.3, bvps: 6970.0, der: 1.25, roe: 0.186, pbv: 1.07, pe: 5.74,
     dividends: [{ cashPerShare: 267.0, exDate: '2025-07-04' }],
   },
   UNVR: {
     name: 'Unilever Indonesia Tbk',
     sector: 'Barang Konsumen Primer',
-    price: 2450, shares: 38150000000,
+    price: 1820, shares: 38150000000,
     revenue: 38600000000000, netIncome: 4800000000000,
     equity: 3380000000000, assets: 16700000000000, liabilities: 13320000000000,
-    eps: 125.8, bvps: 88.6, der: 3.94, roe: 1.42, pbv: 27.65, pe: 19.47,
-    dividends: [{ cashPerShare: 77.0, exDate: '2025-12-18' }],
+    eps: 125.8, bvps: 88.6, der: 3.94, roe: 1.420, pbv: 20.5, pe: 14.47,
+    dividends: [{ cashPerShare: 140.0, exDate: '2025-12-05' }],
   },
   ADRO: {
-    name: 'Adaro Energy Indonesia Tbk',
+    name: 'Alamtri Resources Indonesia Tbk',
     sector: 'Energi',
-    price: 3680, shares: 31985962000,
-    revenue: 98500000000000, netIncome: 24200000000000,
-    equity: 108000000000000, assets: 162000000000000, liabilities: 54000000000000,
-    eps: 756.6, bvps: 3376.5, der: 0.50, roe: 0.224, pbv: 1.09, pe: 4.86,
-    dividends: [{ cashPerShare: 200.0, exDate: '2025-05-28' }],
+    price: 2540, shares: 31985962000,
+    revenue: 101000000000000, netIncome: 25400000000000,
+    equity: 118000000000000, assets: 162000000000000, liabilities: 44000000000000,
+    eps: 794.1, bvps: 3689.1, der: 0.37, roe: 0.215, pbv: 0.69, pe: 3.20,
+    dividends: [{ cashPerShare: 400.0, exDate: '2025-06-05' }],
   },
   ANTM: {
     name: 'Aneka Tambang Tbk',
     sector: 'Barang Baku',
-    price: 1520, shares: 24030764725,
+    price: 3160, shares: 24030764725,
     revenue: 41000000000000, netIncome: 3080000000000,
-    equity: 23900000000000, assets: 32900000000000, liabilities: 9000000000000,
-    eps: 128.2, bvps: 994.6, der: 0.38, roe: 0.129, pbv: 1.53, pe: 11.86,
-    dividends: [{ cashPerShare: 128.0, exDate: '2025-05-20' }],
+    equity: 23700000000000, assets: 32900000000000, liabilities: 9200000000000,
+    eps: 128.2, bvps: 986.2, der: 0.39, roe: 0.130, pbv: 3.20, pe: 24.65,
+    dividends: [{ cashPerShare: 128.0, exDate: '2025-05-28' }],
   },
   BRIS: {
     name: 'Bank Syariah Indonesia Tbk',
     sector: 'Keuangan',
-    price: 2950, shares: 46129188000,
-    revenue: 25800000000000, netIncome: 5700000000000,
-    equity: 39500000000000, assets: 354000000000000, liabilities: 314500000000000,
-    eps: 123.6, bvps: 856.3, der: 7.96, roe: 0.144, pbv: 3.44, pe: 23.87,
-    dividends: [{ cashPerShare: 18.5, exDate: '2025-06-02' }],
+    price: 1820, shares: 46129532588,
+    revenue: 22400000000000, netIncome: 5700000000000,
+    equity: 38500000000000, assets: 354000000000000, liabilities: 315500000000000,
+    eps: 123.6, bvps: 834.6, der: 8.19, roe: 0.148, pbv: 2.18, pe: 14.72,
+    dividends: [{ cashPerShare: 18.5, exDate: '2025-06-03' }],
   },
   AMRT: {
     name: 'Sumber Alfaria Trijaya Tbk',
     sector: 'Barang Konsumen Non-Primer',
-    price: 2880, shares: 41524501000,
+    price: 1420, shares: 41524501700,
     revenue: 106900000000000, netIncome: 3400000000000,
-    equity: 15200000000000, assets: 34200000000000, liabilities: 19000000000000,
-    eps: 81.9, bvps: 366.1, der: 1.25, roe: 0.224, pbv: 7.87, pe: 35.16,
-    dividends: [{ cashPerShare: 28.8, exDate: '2025-06-05' }],
+    equity: 15800000000000, assets: 34200000000000, liabilities: 18400000000000,
+    eps: 81.9, bvps: 380.5, der: 1.16, roe: 0.215, pbv: 3.73, pe: 17.33,
+    dividends: [{ cashPerShare: 28.8, exDate: '2025-05-29' }],
   },
   KLBF: {
     name: 'Kalbe Farma Tbk',
     sector: 'Kesehatan',
-    price: 1640, shares: 46875122000,
+    price: 790, shares: 46875122110,
     revenue: 30400000000000, netIncome: 3150000000000,
-    equity: 22800000000000, assets: 27100000000000, liabilities: 43000000000000,
-    eps: 67.2, bvps: 486.4, der: 0.19, roe: 0.138, pbv: 3.37, pe: 24.40,
-    dividends: [{ cashPerShare: 38.0, exDate: '2025-05-30' }],
+    equity: 22100000000000, assets: 27500000000000, liabilities: 5400000000000,
+    eps: 67.2, bvps: 471.5, der: 0.24, roe: 0.142, pbv: 1.68, pe: 11.75,
+    dividends: [{ cashPerShare: 38.0, exDate: '2025-05-27' }],
+  },
+  PGAS: {
+    name: 'Perusahaan Gas Negara (Persero) Tbk',
+    sector: 'Infrastruktur',
+    price: 1510, shares: 24241508196,
+    revenue: 55000000000000, netIncome: 4200000000000,
+    equity: 52000000000000, assets: 105000000000000, liabilities: 53000000000000,
+    eps: 173.2, bvps: 2145.0, der: 1.02, roe: 0.081, pbv: 0.70, pe: 8.72,
+    dividends: [{ cashPerShare: 148.0, exDate: '2025-06-20' }],
+  },
+  PTBA: {
+    name: 'Bukit Asam Tbk',
+    sector: 'Energi',
+    price: 2370, shares: 11520659250,
+    revenue: 38500000000000, netIncome: 6100000000000,
+    equity: 21500000000000, assets: 38700000000000, liabilities: 17200000000000,
+    eps: 529.5, bvps: 1866.2, der: 0.80, roe: 0.284, pbv: 1.27, pe: 4.47,
+    dividends: [{ cashPerShare: 397.0, exDate: '2025-05-20' }],
+  },
+  ACES: {
+    name: 'Aspirasi Hidup Indonesia Tbk',
+    sector: 'Barang Konsumen Non-Primer',
+    price: 358, shares: 17150000000,
+    revenue: 7600000000000, netIncome: 760000000000,
+    equity: 6100000000000, assets: 7700000000000, liabilities: 1600000000000,
+    eps: 44.3, bvps: 355.7, der: 0.26, roe: 0.125, pbv: 1.01, pe: 8.08,
+    dividends: [{ cashPerShare: 33.5, exDate: '2025-06-18' }],
+  },
+  SIDO: {
+    name: 'Industri Jamu dan Farmasi Sido Muncul Tbk',
+    sector: 'Kesehatan',
+    price: 352, shares: 30000000000,
+    revenue: 3500000000000, netIncome: 950000000000,
+    equity: 3400000000000, assets: 3800000000000, liabilities: 400000000000,
+    eps: 31.6, bvps: 113.3, der: 0.12, roe: 0.279, pbv: 3.11, pe: 11.14,
+    dividends: [{ cashPerShare: 36.0, exDate: '2025-11-20' }],
+  },
+  MDKA: {
+    name: 'Merdeka Copper Gold Tbk',
+    sector: 'Barang Baku',
+    price: 2940, shares: 24110825320,
+    revenue: 26000000000000, netIncome: 1200000000000,
+    equity: 18500000000000, assets: 48000000000000, liabilities: 29500000000000,
+    eps: 49.7, bvps: 767.2, der: 1.59, roe: 0.065, pbv: 3.83, pe: 59.15,
+    dividends: [],
   },
 };
 
 /**
  * Seed historical stock price, financial reports, and foreign flow for all ISSI constituents
  */
+import { syncAllStockPrices } from './stock-price-validator';
+
 export async function seedCompleteIssiData(
   onProgress?: (current: number, total: number, code: string) => void
 ): Promise<{
@@ -138,7 +185,12 @@ export async function seedCompleteIssiData(
     return { stocksSeeded: 0, totalDailyRecords: 0, totalFinancialRecords: 0 };
   }
 
-  console.log(`[Seeder] Seeding 200D history and financial reports for ${stocks.length} ISSI stocks...`);
+  console.log(`[Seeder] Syncing real Yahoo market prices for ${stocks.length} DES stocks...`);
+  try {
+    await syncAllStockPrices(10);
+  } catch (err) {
+    console.warn('[Seeder] Real price sync warning:', err);
+  }
 
   let totalDailyRecords = 0;
   let totalFinancialRecords = 0;
@@ -158,8 +210,8 @@ export async function seedCompleteIssiData(
       stock_code, year, period, total_assets, total_liabilities, total_equity,
       interest_bearing_debt, revenue, cost_of_revenue, gross_profit,
       operating_income, net_income, non_halal_income, earnings_per_share,
-      book_value_per_share, shares_outstanding
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+      book_value_per_share, shares_outstanding, source_file
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'data-seeder')
     ON CONFLICT(stock_code, year, period) DO UPDATE SET
       total_assets = excluded.total_assets,
       total_liabilities = excluded.total_liabilities,
@@ -168,7 +220,8 @@ export async function seedCompleteIssiData(
       operating_income = excluded.operating_income,
       net_income = excluded.net_income,
       earnings_per_share = excluded.earnings_per_share,
-      book_value_per_share = excluded.book_value_per_share
+      book_value_per_share = excluded.book_value_per_share,
+      source_file = excluded.source_file
   `);
 
   const upsertDaily = db.prepare(`
@@ -319,7 +372,7 @@ export async function seedCompleteIssiData(
 
 function generateDefaultProfile(code: string, name: string) {
   const pseudoRandom = (code.charCodeAt(0) * 31 + code.charCodeAt(code.length - 1)) % 100;
-  const basePrice = Math.round(500 + pseudoRandom * 75);
+  const basePrice = Math.round(200 + pseudoRandom * 15);
   const shares = 10000000000;
   const netInc = basePrice * 50000000;
   const rev = netInc * 5;

@@ -5,6 +5,7 @@
 
 import { NextResponse } from 'next/server';
 import { calculateFullAnalysis } from '@/lib/services/asymmetric-calculator';
+import { ingestStockHistory } from '@/lib/services/stock-history-ingestion';
 
 export async function GET(
   request: Request,
@@ -15,6 +16,13 @@ export async function GET(
     const stockCode = code.toUpperCase();
     const { searchParams } = new URL(request.url);
     const threshold = parseFloat(searchParams.get('threshold') || '3.0');
+
+    // Ingest latest real market data from Yahoo/API if needed
+    try {
+      await ingestStockHistory(stockCode, 200);
+    } catch (ingestErr) {
+      console.warn(`[API /stock/${stockCode}] Ingest warning:`, ingestErr);
+    }
 
     const analysis = calculateFullAnalysis(stockCode, undefined, threshold);
 

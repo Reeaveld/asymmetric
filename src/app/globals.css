@@ -4,51 +4,51 @@
    ============================================================================ */
 
 :root {
-  /* Color Palette — Space Cadet & Gold Theme */
-  --bg-primary: #0a0f1d;
-  --bg-secondary: #1d2951;
-  --bg-card: rgba(29, 41, 81, 0.65);
-  --bg-card-hover: rgba(41, 57, 110, 0.78);
-  --bg-surface: rgba(29, 41, 81, 0.45);
-  --bg-glass: rgba(29, 41, 81, 0.70);
-  --bg-glass-modal: rgba(15, 23, 46, 0.90);
+  /* Color Palette — High Contrast Space Cadet & Gold Theme */
+  --bg-primary: #060913;
+  --bg-secondary: #111827;
+  --bg-card: rgba(17, 24, 39, 0.92);
+  --bg-card-hover: rgba(31, 41, 55, 0.96);
+  --bg-surface: rgba(31, 41, 55, 0.85);
+  --bg-glass: rgba(17, 24, 39, 0.92);
+  --bg-glass-modal: rgba(11, 15, 25, 0.96);
 
   /* Glass Effects */
   --backdrop-blur: blur(20px) saturate(180%);
   --backdrop-blur-md: blur(12px) saturate(150%);
-  --glass-border: 1px solid rgba(233, 218, 168, 0.15);
-  --glass-border-hover: 1px solid rgba(233, 218, 168, 0.4);
-  --glass-border-accent: 1px solid rgba(233, 218, 168, 0.5);
+  --glass-border: 1px solid rgba(233, 218, 168, 0.25);
+  --glass-border-hover: 1px solid rgba(233, 218, 168, 0.5);
+  --glass-border-accent: 1px solid rgba(233, 218, 168, 0.6);
 
-  /* Typography Colors */
+  /* Typography Colors — Maximum Contrast & Legibility */
   --text-primary: #ffffff;
-  --text-secondary: #e2e8f0;
+  --text-secondary: #f1f5f9;
   --text-tertiary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --text-muted: #a0aec0;
 
   /* Accent Colors — Space Cadet Blue & Gold */
-  --accent-primary: #1d2951;
+  --accent-primary: #2563eb;
   --accent-gold: #e9daa8;
-  --accent-gold-light: #f3e9c6;
-  --accent-primary-light: #e9daa8;
-  --accent-primary-glow: rgba(233, 218, 168, 0.30);
-  --accent-cyan: #d4af37;
-  --accent-cyan-glow: rgba(212, 175, 55, 0.25);
+  --accent-gold-light: #fef08a;
+  --accent-primary-light: #fde047;
+  --accent-primary-glow: rgba(233, 218, 168, 0.40);
+  --accent-cyan: #38bdf8;
+  --accent-cyan-glow: rgba(56, 189, 248, 0.35);
 
   /* Semantic Colors */
-  --color-bullish: #10b981;
-  --color-bullish-bg: rgba(16, 185, 129, 0.15);
-  --color-bullish-glow: rgba(16, 185, 129, 0.3);
-  --color-bearish: #f43f5e;
-  --color-bearish-bg: rgba(244, 63, 94, 0.15);
-  --color-bearish-glow: rgba(244, 63, 94, 0.3);
-  --color-neutral: #e9daa8;
-  --color-neutral-bg: rgba(233, 218, 168, 0.15);
+  --color-bullish: #34d399;
+  --color-bullish-bg: rgba(16, 185, 129, 0.25);
+  --color-bullish-glow: rgba(16, 185, 129, 0.4);
+  --color-bearish: #f87171;
+  --color-bearish-bg: rgba(239, 68, 68, 0.25);
+  --color-bearish-glow: rgba(239, 68, 68, 0.4);
+  --color-neutral: #fef08a;
+  --color-neutral-bg: rgba(234, 179, 8, 0.25);
 
   /* Borders & Shadows */
-  --border-subtle: rgba(233, 218, 168, 0.1);
-  --border-default: rgba(233, 218, 168, 0.2);
-  --border-accent: rgba(233, 218, 168, 0.45);
+  --border-subtle: rgba(233, 218, 168, 0.2);
+  --border-default: rgba(233, 218, 168, 0.35);
+  --border-accent: rgba(233, 218, 168, 0.6);
 
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
