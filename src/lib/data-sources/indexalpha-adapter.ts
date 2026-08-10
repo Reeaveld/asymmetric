@@ -179,31 +179,49 @@ export class IndexAlphaAdapter implements DataSourceAdapter {
 
     // Call foreign-flow endpoint
     const response = await fetchIndexAlpha<{
-      buy_volume: number;
-      sell_volume: number;
-      net_volume: number;
-      close: number;
-      volume: number;
-      value: number;
-    }[]>('/foreign-flow', {
+      foreign_buy: number;
+      foreign_sell: number;
+      net_foreign: number;
+    }>('/foreign-flow', {
       ticker: ticker.toUpperCase(),
       from: formattedDate,
       to: formattedDate,
     });
 
-    if (!response || response.length === 0) return [];
+    if (!response) return [];
 
-    const item = response[0];
+    // Query close price from stock_daily to calculate approximate shares if needed
+    let closePrice = 0;
+    try {
+      const { getDb } = await import('../db/connection');
+      const db = getDb();
+      const daily = db.prepare('SELECT close FROM stock_daily WHERE stock_code = ? AND date = ?').get(ticker.toUpperCase(), formattedDate) as { close: number } | undefined;
+      if (daily) {
+        closePrice = daily.close;
+      }
+    } catch (dbErr) {
+      console.warn('[IndexAlpha] Could not fetch close price from DB:', dbErr);
+    }
+
+    // Fallback close price to avoid division by zero or invalid values
+    if (closePrice <= 0) {
+      closePrice = 1; // fallback
+    }
+
+    const buyShares = Math.round(response.foreign_buy / closePrice);
+    const sellShares = Math.round(response.foreign_sell / closePrice);
+    const netShares = Math.round(response.net_foreign / closePrice);
+
     return [{
       date: targetDate,
       code: ticker.toUpperCase(),
       name: '',
-      close: item.close || 0,
-      volume: item.volume || 0,
-      value: item.value || 0,
-      foreignBuyShares: item.buy_volume || 0,
-      foreignSellShares: item.sell_volume || 0,
-      netForeignShares: item.net_volume || 0,
+      close: closePrice === 1 ? 0 : closePrice,
+      volume: 0,
+      value: response.foreign_buy + response.foreign_sell, // total value
+      foreignBuyShares: buyShares,
+      foreignSellShares: sellShares,
+      netForeignShares: netShares,
     }];
   }
 
