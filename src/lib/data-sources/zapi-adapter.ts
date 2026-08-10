@@ -96,7 +96,10 @@ async function fetchZapi<T>(
         throw new Error(`[Zapi] HTTP ${response.status}: ${text}`);
       }
 
-      const data = await response.json();
+      const data = await response.json() as any;
+      if (data && typeof data === 'object' && 'data' in data) {
+        return data.data as T;
+      }
       return data as T;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
@@ -498,12 +501,12 @@ export class ZapiAdapter implements DataSourceAdapter {
     length?: number;
     start?: number;
   }): Promise<Record<string, unknown>[]> {
-    const response = await fetchZapi<{ data: Record<string, unknown>[] }>('companies', {
+    const response = await fetchZapi<Record<string, unknown>[]>('companies', {
       code: options?.code,
       length: options?.length ?? 1000,
       start: options?.start ?? 0,
     });
-    return response.data;
+    return response;
   }
 
   async getFinancialReportLinks(
@@ -514,7 +517,7 @@ export class ZapiAdapter implements DataSourceAdapter {
       year,
       period: options?.period ?? 'audit',
       code: options?.code,
-      length: 1000,
+      length: 200,
       start: 0,
     });
 

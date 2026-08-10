@@ -39,6 +39,7 @@ export class AdapterManager {
 
   constructor() {
     this.primary = new ZapiAdapter();
+    // GoAPI dinonaktifkan karena berbayar, per keputusan tanggal hari ini
     this.fallback = new GoApiAdapter();
     this.tertiary = new YahooAdapter();
 
@@ -130,77 +131,58 @@ export class AdapterManager {
   ): Promise<T> {
     const startTime = Date.now();
 
-    // Try primary
-    const primaryHealth = this.healthMap.get(this.primary.name);
-    if (primaryHealth?.available !== false) {
+    // Define adapter execution order dynamically based on the endpoint method
+    // GoAPI dinonaktifkan karena berbayar, per keputusan tanggal hari ini.
+    const order: DataSourceAdapter[] = [];
+    
+    if (methodName === 'getStockSummary' || methodName === 'getStockHistory') {
+      // Prioritas 1: Yahoo Finance (tertiary), Prioritas 2: zAPI (primary)
+      order.push(this.tertiary, this.primary);
+    } else {
+      // Prioritas: zAPI (primary) only. Yahoo tidak mendukung data non-OHLCV di sini.
+      order.push(this.primary);
+    }
+
+    let lastError: Error | null = null;
+
+    for (let i = 0; i < order.length; i++) {
+      const adapter = order[i];
+      const adapterStart = Date.now();
+      
+      const health = this.healthMap.get(adapter.name);
+      if (health && health.available === false) {
+        continue;
+      }
+
       try {
-        const method = (this.primary as unknown as Record<string, unknown>)[methodName];
+        const method = (adapter as unknown as Record<string, unknown>)[methodName];
         if (typeof method !== 'function') {
-          throw new Error(`Method ${methodName} not found on primary adapter`);
+          throw new Error(`Method ${methodName} not found on adapter ${adapter.name}`);
         }
-        const result = await (method as (...a: unknown[]) => Promise<T>).apply(this.primary, args);
+
+        const result = await (method as (...a: unknown[]) => Promise<T>).apply(adapter, args);
         if (this.isEmptyResult(result)) {
-          throw new Error(`Primary adapter returned empty result`);
+          throw new Error(`Adapter ${adapter.name} returned empty result`);
         }
-        const elapsed = Date.now() - startTime;
+
+        const elapsed = Date.now() - adapterStart;
         const count = Array.isArray(result) ? result.length : 1;
-        this.log(this.primary.name, endpointLabel, 'success', elapsed, count);
+        
+        // Log status: 'success' for first choice, 'fallback' for subsequent choices
+        const status = i === 0 ? 'success' : 'fallback';
+        this.log(adapter.name, endpointLabel, status, elapsed, count);
         return result;
       } catch (error) {
-        const elapsed = Date.now() - startTime;
+        const elapsed = Date.now() - adapterStart;
         const errMsg = error instanceof Error ? error.message : String(error);
-        this.log(this.primary.name, endpointLabel, 'error', elapsed, 0, errMsg);
-        console.warn(`[AdapterManager] Primary (${this.primary.name}) failed for ${endpointLabel}: ${errMsg}`);
+        this.log(adapter.name, endpointLabel, 'error', elapsed, 0, errMsg);
+        console.warn(`[AdapterManager] Adapter ${adapter.name} failed for ${endpointLabel}: ${errMsg}`);
+        lastError = error instanceof Error ? error : new Error(errMsg);
       }
-    }
-
-    // Try fallback
-    const fallbackStart = Date.now();
-    try {
-      const method = (this.fallback as unknown as Record<string, unknown>)[methodName];
-      if (typeof method !== 'function') {
-        throw new Error(`Method ${methodName} not found on fallback adapter`);
-      }
-      const result = await (method as (...a: unknown[]) => Promise<T>).apply(this.fallback, args);
-      if (this.isEmptyResult(result)) {
-        throw new Error(`Fallback adapter returned empty result`);
-      }
-      const elapsed = Date.now() - fallbackStart;
-      const count = Array.isArray(result) ? result.length : 1;
-      this.log(this.fallback.name, endpointLabel, 'fallback', elapsed, count);
-      console.info(`[AdapterManager] Used fallback (${this.fallback.name}) for ${endpointLabel}`);
-      return result;
-    } catch (error) {
-      const elapsed = Date.now() - fallbackStart;
-      const errMsg = error instanceof Error ? error.message : String(error);
-      this.log(this.fallback.name, endpointLabel, 'error', elapsed, 0, errMsg);
-      console.warn(`[AdapterManager] Fallback (${this.fallback.name}) failed for ${endpointLabel}: ${errMsg}`);
-    }
-
-    // Try tertiary (Yahoo Finance — free real market prices, no API key needed)
-    const tertiaryStart = Date.now();
-    try {
-      const method = (this.tertiary as unknown as Record<string, unknown>)[methodName];
-      if (typeof method === 'function') {
-        const result = await (method as (...a: unknown[]) => Promise<T>).apply(this.tertiary, args);
-        if (this.isEmptyResult(result)) {
-          throw new Error(`Tertiary adapter returned empty result`);
-        }
-        const elapsed = Date.now() - tertiaryStart;
-        const count = Array.isArray(result) ? result.length : 1;
-        this.log(this.tertiary.name, endpointLabel, 'fallback', elapsed, count);
-        console.info(`[AdapterManager] Used tertiary (${this.tertiary.name}) for ${endpointLabel}`);
-        return result;
-      }
-    } catch (tertiaryError) {
-      const elapsed = Date.now() - tertiaryStart;
-      const errMsg = tertiaryError instanceof Error ? tertiaryError.message : String(tertiaryError);
-      this.log(this.tertiary.name, endpointLabel, 'error', elapsed, 0, errMsg);
-      console.warn(`[AdapterManager] Tertiary (${this.tertiary.name}) failed for ${endpointLabel}: ${errMsg}`);
     }
 
     throw new Error(
-      `[AdapterManager] All adapters (Primary: ${this.primary.name}, Fallback: ${this.fallback.name}, Tertiary: ${this.tertiary.name}) failed for ${endpointLabel}.`
+      `[AdapterManager] All adapters failed for ${endpointLabel}. ${lastError ? lastError.message : ''}`
     );
   }
 
@@ -227,34 +209,10 @@ export class AdapterManager {
   }
 
   async getIndexConstituents(indexCode: string): Promise<IndexConstituent[]> {
-    // For index constituents, GoAPI is actually the preferred source (Zapi doesn't have this endpoint)
-    // So we reverse the order: try GoAPI first, then check local JSON fallback
-    const startTime = Date.now();
-
-    try {
-      const result = await this.fallback.getIndexConstituents(indexCode);
-      const elapsed = Date.now() - startTime;
-      this.log(this.fallback.name, `index/${indexCode}/items`, 'success', elapsed, result.length);
-      return result;
-    } catch (goApiError) {
-      const elapsed = Date.now() - startTime;
-      const errMsg = goApiError instanceof Error ? goApiError.message : String(goApiError);
-      this.log(this.fallback.name, `index/${indexCode}/items`, 'error', elapsed, 0, errMsg);
-      console.warn(`[AdapterManager] GoAPI failed for index constituents: ${errMsg}`);
-    }
-
-    // Try primary (which will also fail for Zapi, but let's be consistent)
-    try {
-      const result = await this.primary.getIndexConstituents(indexCode);
-      const elapsed = Date.now() - startTime;
-      this.log(this.primary.name, `index/${indexCode}/items`, 'fallback', elapsed, result.length);
-      return result;
-    } catch {
-      // Both APIs failed — this is expected for Zapi, so return empty
-      // The ISSI universe service will handle loading from local JSON file
-      console.warn(`[AdapterManager] No API source available for ${indexCode} constituents. Using local fallback.`);
-      return [];
-    }
+    // GoAPI dinonaktifkan karena berbayar, per keputusan tanggal hari ini.
+    // Zapi tidak mendukung endpoint ini. Gunakan local JSON fallback secara otomatis.
+    console.warn(`[AdapterManager] GoAPI dinonaktifkan. Menggunakan local JSON fallback untuk konstituen ${indexCode}.`);
+    return [];
   }
 
   async getBrokerSummary(options?: {

@@ -86,7 +86,7 @@ async function fetchGoApi<T>(
     try {
       const response = await fetch(url.toString(), {
         headers: {
-          'Authorization': apiKey,
+          'X-API-KEY': apiKey,
           'Accept': 'application/json',
         },
         signal: AbortSignal.timeout(30000),

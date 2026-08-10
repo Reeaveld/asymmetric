@@ -52,6 +52,23 @@ export async function GET(request: NextRequest) {
       // Metrics table created on first test run
     }
 
+    // News Collection Cycle Stats
+    let lastNewsCount = 0;
+    let lastNewsAt = '';
+    let lastNewsSources = [];
+
+    try {
+      const countVal = db.prepare("SELECT value FROM app_config WHERE key = 'news_last_collected_count'").get() as { value: string } | undefined;
+      const atVal = db.prepare("SELECT value FROM app_config WHERE key = 'news_last_collected_at'").get() as { value: string } | undefined;
+      const sourcesVal = db.prepare("SELECT value FROM app_config WHERE key = 'news_last_collection_sources'").get() as { value: string } | undefined;
+
+      if (countVal) lastNewsCount = parseInt(countVal.value);
+      if (atVal) lastNewsAt = atVal.value;
+      if (sourcesVal) lastNewsSources = JSON.parse(sourcesVal.value);
+    } catch {
+      // Table or key might not exist yet
+    }
+
     // Module readiness
     const fundamentalReady = financialCount > 0 || stockDailyCount > 0;
     const technicalReady = stockDailyCount >= 50;
@@ -72,6 +89,11 @@ export async function GET(request: NextRequest) {
         yahoo: { configured: true, status: 'active (public_free)' },
       },
       sourceReliabilityMetrics: sourceMetrics,
+      newsCollectionStats: {
+        lastCollectedCount: lastNewsCount,
+        lastCollectedAt: lastNewsAt,
+        sourceBreakdown: lastNewsSources,
+      },
       modules: {
         fundamental: { ready: fundamentalReady, note: fundamentalReady ? 'Ready' : 'Membutuhkan data keuangan / OHLCV' },
         technical: { ready: technicalReady, note: technicalReady ? 'Ready' : `Membutuhkan minimal 50 hari data OHLCV (${stockDailyCount} hari tersimpan)` },

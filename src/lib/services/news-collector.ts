@@ -392,9 +392,104 @@ export async function collectAllNews(): Promise<{
     console.warn('[NewsCollector] Failed to collect zAPI news:', err);
   }
 
+  // If the total unique articles inserted in this cycle is less than 100,
+  // trigger auto-expansion using targeted stock queries from Google News RSS!
+  if (totalInserted < 100) {
+    console.log(`[NewsCollector] Cycle unique count (${totalInserted}) is below target (100). Expanding search...`);
+    try {
+      const db = getDb();
+      
+      // Get all active ISSI stock codes
+      const stocks = db.prepare("SELECT stock_code, stock_name FROM issi_constituents WHERE is_active = 1").all() as Array<{ stock_code: string; stock_name: string }>;
+      
+      if (stocks.length > 0) {
+        // Shuffle stocks to vary queries across the universe
+        const shuffled = stocks.sort(() => 0.5 - Math.random());
+        
+        // Expansion Phase 1: Search "KODE_SAHAM saham"
+        console.log('[NewsCollector] Expansion Phase 1: Searching ticker-specific news...');
+        for (const stock of shuffled) {
+          if (totalInserted >= 100) break;
+          
+          const count = await collectNewsForStock(stock.stock_code);
+          totalInserted += count;
+          totalFound += count;
+          
+          if (count > 0) {
+            let gnewsRes = results.find(r => r.source === 'Google News (Expanded)');
+            if (!gnewsRes) {
+              gnewsRes = { source: 'Google News (Expanded)', articlesFound: 0, articlesInserted: 0, errors: [] };
+              results.push(gnewsRes);
+            }
+            gnewsRes.articlesFound += count;
+            gnewsRes.articlesInserted += count;
+          }
+
+          // Small polite delay
+          await new Promise(resolve => setTimeout(resolve, 300));
+        }
+        
+        // Expansion Phase 2: If still below 100, try variations
+        if (totalInserted < 100) {
+          console.log(`[NewsCollector] Still below 100 (${totalInserted}). Phase 2: Querying variations...`);
+          const variations = ['laba', 'dividen', 'kinerja'];
+          
+          for (const stock of shuffled) {
+            if (totalInserted >= 100) break;
+            
+            for (const varWord of variations) {
+              if (totalInserted >= 100) break;
+              
+              const query = `${stock.stock_code} ${varWord}`;
+              const count = await collectNewsForStockWithQuery(query, stock.stock_code);
+              totalInserted += count;
+              totalFound += count;
+
+              if (count > 0) {
+                let gnewsRes = results.find(r => r.source === 'Google News (Expanded)');
+                if (!gnewsRes) {
+                  gnewsRes = { source: 'Google News (Expanded)', articlesFound: 0, articlesInserted: 0, errors: [] };
+                  results.push(gnewsRes);
+                }
+                gnewsRes.articlesFound += count;
+                gnewsRes.articlesInserted += count;
+              }
+              
+              await new Promise(resolve => setTimeout(resolve, 300));
+            }
+          }
+        }
+      }
+    } catch (expErr) {
+      console.warn('[NewsCollector] Auto-expansion failed:', expErr);
+    }
+  }
+
   console.log(
     `[NewsCollector] Collection complete. Found: ${totalFound}, Inserted: ${totalInserted}`
   );
+
+  // Save collection stats to app_config
+  try {
+    const db = getDb();
+    const sourceSummary = results.map(r => ({
+      source: r.source,
+      found: r.articlesFound,
+      inserted: r.articlesInserted,
+      errors: r.errors,
+    }));
+
+    db.prepare("INSERT OR REPLACE INTO app_config (key, value, updated_at) VALUES ('news_last_collected_count', ?, datetime('now'))")
+      .run(String(totalInserted));
+    db.prepare("INSERT OR REPLACE INTO app_config (key, value, updated_at) VALUES ('news_last_collected_at', ?, datetime('now'))")
+      .run(new Date().toISOString());
+    db.prepare("INSERT OR REPLACE INTO app_config (key, value, updated_at) VALUES ('news_last_collection_sources', ?, datetime('now'))")
+      .run(JSON.stringify(sourceSummary));
+    
+    console.log('[NewsCollector] Persisted news cycle statistics in app_config.');
+  } catch (err) {
+    console.warn('[NewsCollector] Failed to save collection stats to DB:', err);
+  }
 
   return { totalFound, totalInserted, results };
 }
@@ -446,6 +541,7 @@ async function collectFromRss(source: RssSource): Promise<CollectionResult> {
         const category = classifyCategory(item.title, item.description);
 
         try {
+          const exists = db.prepare('SELECT 1 FROM news_articles WHERE url = ?').get(item.link);
           upsert.run({
             title: item.title,
             source: source.name,
@@ -455,7 +551,9 @@ async function collectFromRss(source: RssSource): Promise<CollectionResult> {
             stock_codes_json: JSON.stringify(stockCodes),
             category,
           });
-          result.articlesInserted++;
+          if (!exists) {
+            result.articlesInserted++;
+          }
         } catch (err) {
           // Duplicate URL — expected, skip silently
           if (!(err instanceof Error && err.message.includes('UNIQUE'))) {
@@ -522,16 +620,20 @@ export async function collectCorporateActions(): Promise<CollectionResult> {
           result.articlesFound++;
 
           try {
+            const url = `https://idx.co.id/calendar/${e.date || Date.now()}/${stockCode || 'event'}`;
+            const exists = db.prepare('SELECT 1 FROM news_articles WHERE url = ?').get(url);
             upsert.run({
               title: `[Corporate Action] ${stockCode ? stockCode + ': ' : ''}${title}`,
               source: 'IDX Calendar (via Zapi)',
-              url: `https://idx.co.id/calendar/${e.date || Date.now()}/${stockCode || 'event'}`,
+              url,
               published_at: e.date ? new Date(e.date).toISOString() : new Date().toISOString(),
               snippet: e.description || title,
               stock_codes_json: stockCode ? JSON.stringify([stockCode]) : '[]',
               category: 'corporate_action',
             });
-            result.articlesInserted++;
+            if (!exists) {
+              result.articlesInserted++;
+            }
           } catch {
             // Duplicate — skip
           }
@@ -604,6 +706,7 @@ export async function collectNewsForStock(stockCode: string): Promise<number> {
       // Limit to top 8 news items to avoid cluttering and reduce LLM input tokens
       for (const item of items.slice(0, 8)) {
         try {
+          const exists = db.prepare('SELECT 1 FROM news_articles WHERE url = ?').get(item.link);
           upsert.run({
             title: item.title,
             source: 'Google News',
@@ -613,7 +716,9 @@ export async function collectNewsForStock(stockCode: string): Promise<number> {
             stock_codes_json: JSON.stringify([ticker]),
             category: classifyCategory(item.title, item.description),
           });
-          inserted++;
+          if (!exists) {
+            inserted++;
+          }
         } catch (err) {
           // Duplicate URL - expected
         }
@@ -686,6 +791,7 @@ export async function collectZapiNews(query?: string): Promise<CollectionResult>
         const pubDate = item.date || item.published || item.publishedAt || item.publishTime || new Date().toISOString();
 
         try {
+          const exists = db.prepare('SELECT 1 FROM news_articles WHERE url = ?').get(item.url);
           upsert.run({
             title: item.title,
             source: 'Investing.com (via zAPI)',
@@ -695,7 +801,9 @@ export async function collectZapiNews(query?: string): Promise<CollectionResult>
             stock_codes_json: JSON.stringify(stockCodes),
             category,
           });
-          result.articlesInserted++;
+          if (!exists) {
+            result.articlesInserted++;
+          }
         } catch (err) {
           if (!(err instanceof Error && err.message.includes('UNIQUE'))) {
             result.errors.push(`Insert error: ${err}`);
@@ -712,4 +820,60 @@ export async function collectZapiNews(query?: string): Promise<CollectionResult>
   }
 
   return result;
+}
+
+/**
+ * Collect news for a stock using a custom query string from Google News RSS
+ */
+export async function collectNewsForStockWithQuery(query: string, stockCode: string): Promise<number> {
+  const ticker = stockCode.toUpperCase();
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=id&gl=ID`;
+  
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) return 0;
+
+    const xml = await response.text();
+    const items = parseRssXml(xml);
+    if (items.length === 0) return 0;
+
+    const db = getDb();
+    const upsert = upsertNewsArticle(db);
+    let inserted = 0;
+
+    const transaction = db.transaction(() => {
+      // Limit to top 8 news items
+      for (const item of items.slice(0, 8)) {
+        try {
+          const exists = db.prepare('SELECT 1 FROM news_articles WHERE url = ?').get(item.link);
+          upsert.run({
+            title: item.title,
+            source: 'Google News',
+            url: item.link,
+            published_at: parseRssDate(item.pubDate),
+            snippet: item.description.slice(0, 200),
+            stock_codes_json: JSON.stringify([ticker]),
+            category: classifyCategory(item.title, item.description),
+          });
+          if (!exists) {
+            inserted++;
+          }
+        } catch (err) {
+          // Duplicate URL - expected
+        }
+      }
+    });
+
+    transaction();
+    return inserted;
+  } catch (err) {
+    return 0;
+  }
 }
