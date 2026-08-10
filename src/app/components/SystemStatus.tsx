@@ -108,6 +108,37 @@ export default function SystemStatus() {
           </span>
         </div>
       </div>
+
+      {/* Data Source Reliability Metrics Dashboard Section */}
+      {sourceReliabilityMetrics && sourceReliabilityMetrics.length > 0 && (
+        <div className={styles.metricsGrid}>
+          {sourceReliabilityMetrics.map((m) => {
+            const successRate = m.total_fetches > 0 ? Math.round((m.success_count / m.total_fetches) * 100) : 0;
+            return (
+              <div key={m.source_name} className={styles.metricsCard}>
+                <div className={styles.metricHeader}>
+                  <span>Data Source: {m.source_name}</span>
+                  <span style={{ color: successRate >= 90 ? '#34d399' : successRate >= 70 ? '#fbbf24' : '#ef4444' }}>
+                    {successRate}% Success
+                  </span>
+                </div>
+                <div className={styles.metricRow}>
+                  <span>Total Requests:</span>
+                  <span className={styles.metricVal}>{m.total_fetches}</span>
+                </div>
+                <div className={styles.metricRow}>
+                  <span>Success/Errors:</span>
+                  <span className={styles.metricVal}>{m.success_count} / {m.error_count}</span>
+                </div>
+                <div className={styles.metricRow}>
+                  <span>Anomalies Flagged:</span>
+                  <span className={styles.metricVal}>{m.anomaly_count}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

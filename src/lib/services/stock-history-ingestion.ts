@@ -34,8 +34,9 @@ export async function ingestStockFinancials(code: string): Promise<boolean> {
         stock_code, year, period, total_assets, total_liabilities, total_equity,
         interest_bearing_debt, revenue, cost_of_revenue, gross_profit,
         operating_income, net_income, non_halal_income, earnings_per_share,
-        book_value_per_share, shares_outstanding, source_file, parse_confidence
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        book_value_per_share, shares_outstanding, operating_cash_flow, free_cash_flow,
+        ebitda, current_ratio, dividend_yield, payout_ratio, source_file, parse_confidence
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(stock_code, year, period) DO UPDATE SET
         total_assets = excluded.total_assets,
         total_liabilities = excluded.total_liabilities,
@@ -49,6 +50,12 @@ export async function ingestStockFinancials(code: string): Promise<boolean> {
         earnings_per_share = excluded.earnings_per_share,
         book_value_per_share = excluded.book_value_per_share,
         shares_outstanding = excluded.shares_outstanding,
+        operating_cash_flow = excluded.operating_cash_flow,
+        free_cash_flow = excluded.free_cash_flow,
+        ebitda = excluded.ebitda,
+        current_ratio = excluded.current_ratio,
+        dividend_yield = excluded.dividend_yield,
+        payout_ratio = excluded.payout_ratio,
         source_file = excluded.source_file,
         parse_confidence = excluded.parse_confidence
     `).run(
@@ -68,13 +75,109 @@ export async function ingestStockFinancials(code: string): Promise<boolean> {
       finData.earningsPerShare,
       finData.bookValuePerShare,
       finData.sharesOutstanding,
+      finData.operatingCashFlow || null,
+      finData.freeCashFlow || null,
+      finData.ebitda || null,
+      finData.currentRatio || null,
+      finData.dividendYield || null,
+      finData.payoutRatio || null,
       finData.sourceFile,
       finData.parseConfidence
     );
 
+    // Also update company_profiles with dividend info if dividend_yield is found
+    if (finData.dividendYield !== null && finData.dividendYield !== undefined) {
+      try {
+        const divYieldPct = finData.dividendYield;
+        const currentPriceRow = db.prepare(`SELECT close FROM stock_daily WHERE stock_code = ? ORDER BY date DESC LIMIT 1`).get(code) as { close: number } | undefined;
+        const price = currentPriceRow?.close || 1000; // fallback price
+        const annualDividend = Math.round(price * divYieldPct);
+        
+        if (annualDividend > 0) {
+          const divJson = JSON.stringify([{
+            cashPerShare: annualDividend,
+            exDate: new Date().toISOString().slice(0, 10), // mock ex-date as today for yield calculations
+            bookYear: String(new Date().getFullYear() - 1)
+          }]);
+          
+          db.prepare(`
+            INSERT INTO company_profiles (stock_code, name, dividends_json)
+            VALUES (?, ?, ?)
+            ON CONFLICT(stock_code) DO UPDATE SET
+              dividends_json = excluded.dividends_json
+          `).run(code.toUpperCase(), code.toUpperCase(), divJson);
+        }
+      } catch (err) {
+        console.warn(`[Ingestion] Failed to update dividend profile for ${code}:`, err);
+      }
+    }
+
     return true;
   } catch (err) {
     console.warn(`[Ingestion] Failed to ingest financials for ${code}:`, err);
+    return false;
+  }
+}
+
+/**
+ * Ingest live stock-specific broker summary for a stock from Index Alpha or fallback
+ */
+export async function ingestStockBrokerSummary(code: string, date?: string): Promise<boolean> {
+  const db = getDb();
+  const adapterManager = getAdapterManager();
+  const targetDate = date || getWibDateString();
+
+  try {
+    const brokerSummaries = await adapterManager.getBrokerSummary({
+      code,
+      date: targetDate,
+    });
+
+    if (!brokerSummaries || brokerSummaries.length === 0) {
+      return false;
+    }
+
+    const upsert = db.prepare(`
+      INSERT INTO stock_broker_summary (
+        stock_code, date, broker_code, buy_volume, buy_value, buy_frequency,
+        sell_volume, sell_value, sell_frequency, net_volume, net_value, source
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(stock_code, date, broker_code) DO UPDATE SET
+        buy_volume = excluded.buy_volume,
+        buy_value = excluded.buy_value,
+        buy_frequency = excluded.buy_frequency,
+        sell_volume = excluded.sell_volume,
+        sell_value = excluded.sell_value,
+        sell_frequency = excluded.sell_frequency,
+        net_volume = excluded.net_volume,
+        net_value = excluded.net_value,
+        source = excluded.source,
+        fetched_at = datetime('now')
+    `);
+
+    const transaction = db.transaction(() => {
+      for (const item of brokerSummaries) {
+        upsert.run(
+          code.toUpperCase(),
+          targetDate,
+          item.brokerCode,
+          item.buyVolume || 0,
+          item.buyValue || 0,
+          item.buyFrequency || 0,
+          item.sellVolume || 0,
+          item.sellValue || 0,
+          item.sellFrequency || 0,
+          item.netVolume || 0,
+          item.netValue || 0,
+          'index_alpha'
+        );
+      }
+    });
+
+    transaction();
+    return true;
+  } catch (err) {
+    console.warn(`[Ingestion] Failed to ingest broker summary for ${code}:`, err);
     return false;
   }
 }
@@ -170,18 +273,33 @@ export async function ingestStockHistory(
   // Check what data we already have
   const latestDate = getLatestStockDate(db, code);
 
+  // Count real historical data rows (excluding seeder)
+  const realCountRow = db.prepare(`
+    SELECT COUNT(*) as cnt FROM stock_daily WHERE stock_code = ? AND source != 'seeder'
+  `).get(code) as { cnt: number };
+  const hasRealHistory = realCountRow.cnt >= 100;
+
   // Build fetch parameters
   const today = getWibDateString();
   let fetchFrom: string | undefined;
 
-  if (latestDate) {
+  if (latestDate && hasRealHistory) {
     // Incremental: start from day after latest
     const nextDay = new Date(latestDate);
     nextDay.setDate(nextDay.getDate() + 1);
     fetchFrom = toWibDateString(nextDay);
 
-    // If latest date is today or later, skip
+    // If latest date is today or later, skip history sync but check financials and broker summary
     if (fetchFrom > today) {
+      const hasFin = db.prepare('SELECT COUNT(*) as c FROM financial_data WHERE stock_code = ?').get(code) as { c: number };
+      if (hasFin.c === 0) {
+        await ingestStockFinancials(code).catch(() => {});
+      }
+      // Check if we have broker summary for today
+      const hasBS = db.prepare('SELECT COUNT(*) as c FROM stock_broker_summary WHERE stock_code = ? AND date = ?').get(code, today) as { c: number };
+      if (hasBS.c === 0) {
+        await ingestStockBrokerSummary(code).catch(() => {});
+      }
       return { recordsInserted: 0, fromDate: '', toDate: '' };
     }
   }
@@ -230,6 +348,20 @@ export async function ingestStockHistory(
   const dates = history.items.map(i => i.date).sort();
   const fromDate = dates[0] || '';
   const toDate = dates[dates.length - 1] || '';
+
+  // Ingest real financials from Yahoo
+  try {
+    await ingestStockFinancials(code);
+  } catch (err) {
+    console.warn(`[Ingestion] Failed to ingest financials for ${code} during history sync:`, err);
+  }
+
+  // Ingest broker summary from Index Alpha
+  try {
+    await ingestStockBrokerSummary(code);
+  } catch (err) {
+    console.warn(`[Ingestion] Failed to ingest broker summary for ${code} during history sync:`, err);
+  }
 
   return {
     recordsInserted: history.items.length,

@@ -244,7 +244,11 @@ export class YahooAdapter implements DataSourceAdapter {
     throw new Error('[Yahoo] Index constituents endpoint not available. Use DES Ground Truth.');
   }
 
-  async getBrokerSummary(): Promise<BrokerSummary[]> {
+  async getBrokerSummary(options?: {
+    date?: string;
+    code?: string;
+    length?: number;
+  }): Promise<BrokerSummary[]> {
     throw new Error('[Yahoo] Broker summary endpoint not available.');
   }
 
@@ -313,6 +317,7 @@ export class YahooAdapter implements DataSourceAdapter {
 
       const stats = result.defaultKeyStatistics;
       const fin = result.financialData;
+      const detail = result.summaryDetail;
 
       let bvps = stats?.bookValue?.raw ?? null;
       if (bvps !== null && bvps > 0 && bvps < 10) {
@@ -333,6 +338,13 @@ export class YahooAdapter implements DataSourceAdapter {
       const totalAssets = totalEquity ? totalEquity * 1.5 : null;
       const totalLiabilities = totalEquity && interestBearingDebt ? interestBearingDebt * 1.2 : null;
 
+      const ocf = fin?.operatingCashflow?.raw ?? null;
+      const fcf = fin?.freeCashflow?.raw ?? null;
+      const ebitda = fin?.ebitda?.raw ?? null;
+      const currRatio = fin?.currentRatio?.raw ?? null;
+      const divYield = detail?.dividendYield?.raw ?? stats?.dividendYield?.raw ?? null;
+      const payout = stats?.payoutRatio?.raw ?? null;
+
       const nowYear = new Date().getFullYear();
 
       return {
@@ -352,6 +364,12 @@ export class YahooAdapter implements DataSourceAdapter {
         earningsPerShare: eps,
         bookValuePerShare: bvps,
         sharesOutstanding: shares,
+        operatingCashFlow: ocf,
+        freeCashFlow: fcf,
+        ebitda,
+        currentRatio: currRatio,
+        dividendYield: divYield,
+        payoutRatio: payout,
         parsedAt: getWibDateString(),
         sourceFile: 'Yahoo Finance Live API',
         parseConfidence: 'high',

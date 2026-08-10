@@ -137,3 +137,45 @@
     align-items: flex-start;
   }
 }
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.metricsCard {
+  background: rgba(17, 24, 39, 0.6);
+  border: 1px solid rgba(233, 218, 168, 0.15);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metricHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  color: #f7d070;
+  border-bottom: 1px solid rgba(233, 218, 168, 0.1);
+  padding-bottom: 4px;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+
+.metricRow {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
+
+.metricVal {
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+

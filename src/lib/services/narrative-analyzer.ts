@@ -1,6 +1,6 @@
 // ============================================================================
 // Narrative Analyzer Service — LLM Layer 4
-// Uses Gemini API to analyze collected news and generate narrative intelligence
+// Uses OpenRouter Nemotron API to analyze collected news and generate narrative intelligence
 // Scoring: Narrative Strength (0.0–1.0) based on recency, consistency,
 // source credibility, and cross-source confirmation
 // ============================================================================
@@ -188,6 +188,14 @@ export async function analyzeStockNarrative(
   const db = getDb();
   ensureNarrativeTables(db);
 
+  // Dynamically collect targeted news from Google News RSS to complement general feed
+  try {
+    const { collectNewsForStock } = await import('./news-collector');
+    await collectNewsForStock(stockCode);
+  } catch (err) {
+    console.warn(`[NarrativeAnalyzer] Targeted news collection failed for ${stockCode}:`, err);
+  }
+
   // Get recent news for this stock
   const rawArticles = getRecentNewsByStock(db, stockCode, 14);
 
@@ -239,6 +247,18 @@ export async function analyzeStockNarrative(
     console.error(`[NarrativeAnalyzer] ${stockCode}: LLM analysis failed: ${llmErrorMsg}`);
   }
 
+function sanitizeLlmError(msg: string): string {
+  if (!msg) return 'Layanan analisis narasi sedang tidak tersedia.';
+  const lower = msg.toLowerCase();
+  if (lower.includes('429') || lower.includes('quota') || lower.includes('ratelimit') || lower.includes('rate limit') || lower.includes('exhausted')) {
+    return 'Layanan analisis narasi sedang sibuk (Rate limit tercapai). Silakan coba beberapa saat lagi.';
+  }
+  if (lower.includes('key') || lower.includes('apikey') || lower.includes('unauthorized') || lower.includes('401')) {
+    return 'Layanan analisis narasi belum terkonfigurasi secara lengkap.';
+  }
+  return 'Analisis narasi tertunda sementara.';
+}
+
   // Calculate final Narrative Strength score (0.0 – 1.0)
   // If LLM failed, narrativeStrength is NULL (no fake scores)
   let narrativeStrength: number | null = null;
@@ -264,7 +284,7 @@ export async function analyzeStockNarrative(
     : `Terdapat ${articles.length} berita terbaru terkait ${stockCode}. ` +
       `Sumber: ${[...new Set(articles.map(a => a.source))].join(', ')}. ` +
       `Berita terbaru: "${articles[0].title}" (${articles[0].source}, ${articles[0].published_at.split('T')[0]}). ` +
-      `Analisis LLM tidak dapat diselesaikan (${llmErrorMsg || 'Cek GEMINI_API_KEY'}).`;
+      `${sanitizeLlmError(llmErrorMsg)}`;
 
   const analysis: NarrativeAnalysis = {
     code: stockCode,

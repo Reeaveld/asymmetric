@@ -137,7 +137,7 @@ export function calculateFullAnalysis(
   }
   if (!modulesAvailable.narrative) {
     if (narrative?.llmFailed) {
-      limitations.push('Modul Narasi tidak tersedia — analisis LLM gagal (cek GEMINI_API_KEY)');
+      limitations.push('Modul Narasi tidak tersedia — analisis LLM gagal (cek OPENROUTER_API_KEY)');
     } else {
       limitations.push('Modul Narasi tidak tersedia — belum ada analisis narasi untuk saham ini');
     }

@@ -393,10 +393,12 @@ export class ZapiAdapter implements DataSourceAdapter {
 
   async getBrokerSummary(options?: {
     date?: string;
+    code?: string;
     length?: number;
   }): Promise<BrokerSummary[]> {
     const response = await fetchZapi<ZapiBrokerSummaryResponse>('broker-summary', {
       date: options?.date,
+      code: options?.code,
       length: options?.length ?? 100,
       start: 0,
     });

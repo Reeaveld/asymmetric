@@ -85,6 +85,14 @@ export interface BrokerSummary {
   volume: number;
   value: number;
   frequency: number;
+  buyVolume?: number;
+  buyValue?: number;
+  buyFrequency?: number;
+  sellVolume?: number;
+  sellValue?: number;
+  sellFrequency?: number;
+  netVolume?: number;
+  netValue?: number;
 }
 
 export interface ForeignFlow {
@@ -193,6 +201,13 @@ export interface ParsedFinancialData {
   earningsPerShare: number | null;
   bookValuePerShare: number | null;
   sharesOutstanding: number | null;
+  // Additional fields from Yahoo quoteSummary
+  operatingCashFlow?: number | null;
+  freeCashFlow?: number | null;
+  ebitda?: number | null;
+  currentRatio?: number | null;
+  dividendYield?: number | null;
+  payoutRatio?: number | null;
   // Metadata
   parsedAt: string;
   sourceFile: string;
@@ -421,7 +436,7 @@ export interface DataSourceAdapter {
   getIndexConstituents(indexCode: string): Promise<IndexConstituent[]>;
 
   // Broker / flow data
-  getBrokerSummary(options?: { date?: string; length?: number }): Promise<BrokerSummary[]>;
+  getBrokerSummary(options?: { date?: string; code?: string; length?: number }): Promise<BrokerSummary[]>;
   getForeignFlow(options?: { date?: string; code?: string; sort?: string; length?: number }): Promise<ForeignFlow[]>;
   getExchangeMembers(options?: { code?: string; view?: string }): Promise<Record<string, unknown>>;
 

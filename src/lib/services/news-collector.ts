@@ -71,6 +71,30 @@ const RSS_SOURCES: RssSource[] = [
     tier: 2,
     category: 'sector',
   },
+  {
+    name: 'Bisnis.com Market',
+    feedUrl: 'https://market.bisnis.com/rss',
+    tier: 1,
+    category: 'sector',
+  },
+  {
+    name: 'Kontan Investasi',
+    feedUrl: 'https://investasi.kontan.co.id/rss',
+    tier: 1,
+    category: 'sector',
+  },
+  {
+    name: 'Investor Daily Market',
+    feedUrl: 'https://investor.id/rss/market-update',
+    tier: 2,
+    category: 'sector',
+  },
+  {
+    name: 'Google News Saham',
+    feedUrl: 'https://news.google.com/rss/search?q=saham+OR+bei+OR+idx&hl=id&gl=ID&ceid=ID:id',
+    tier: 2,
+    category: 'macro',
+  },
 ];
 
 // --- Stock Ticker Extraction ---
@@ -358,6 +382,16 @@ export async function collectAllNews(): Promise<{
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 
+  // Call zAPI investing news if API key is valid
+  try {
+    const zapiResult = await collectZapiNews();
+    results.push(zapiResult);
+    totalFound += zapiResult.articlesFound;
+    totalInserted += zapiResult.articlesInserted;
+  } catch (err) {
+    console.warn('[NewsCollector] Failed to collect zAPI news:', err);
+  }
+
   console.log(
     `[NewsCollector] Collection complete. Found: ${totalFound}, Inserted: ${totalInserted}`
   );
@@ -381,7 +415,7 @@ async function collectFromRss(source: RssSource): Promise<CollectionResult> {
 
     const response = await fetch(source.feedUrl, {
       headers: {
-        'User-Agent': 'ISSI-Asymmetric-Bet-Analyzer/1.0 (RSS Reader)',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'application/rss+xml, application/xml, text/xml, */*',
       },
       signal: AbortSignal.timeout(15000),
@@ -534,4 +568,148 @@ export function getSourceTier(sourceName: string): number {
  */
 export function getConfiguredSources(): string[] {
   return RSS_SOURCES.map(s => s.name);
+}
+
+/**
+ * Collect targeted news for a specific stock ticker using Google News RSS search
+ */
+export async function collectNewsForStock(stockCode: string): Promise<number> {
+  const ticker = stockCode.toUpperCase();
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(ticker)}+saham&hl=id&gl=ID`;
+  
+  try {
+    console.log(`[NewsCollector] Fetching targeted news for ${ticker} from Google News RSS...`);
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      console.warn(`[NewsCollector] Google News RSS returned HTTP ${response.status}`);
+      return 0;
+    }
+
+    const xml = await response.text();
+    const items = parseRssXml(xml);
+    if (items.length === 0) return 0;
+
+    const db = getDb();
+    const upsert = upsertNewsArticle(db);
+    let inserted = 0;
+
+    const transaction = db.transaction(() => {
+      // Limit to top 8 news items to avoid cluttering and reduce LLM input tokens
+      for (const item of items.slice(0, 8)) {
+        try {
+          upsert.run({
+            title: item.title,
+            source: 'Google News',
+            url: item.link,
+            published_at: parseRssDate(item.pubDate),
+            snippet: item.description.slice(0, 200),
+            stock_codes_json: JSON.stringify([ticker]),
+            category: classifyCategory(item.title, item.description),
+          });
+          inserted++;
+        } catch (err) {
+          // Duplicate URL - expected
+        }
+      }
+    });
+
+    transaction();
+    console.log(`[NewsCollector] Google News RSS: ${items.length} items found, ${inserted} new for ${ticker}`);
+    return inserted;
+  } catch (err) {
+    console.warn(`[NewsCollector] Google News RSS failed for ${ticker}:`, err);
+    return 0;
+  }
+}
+
+/**
+ * Collect financial news from zAPI finance:investing/news endpoint (if configured)
+ */
+export async function collectZapiNews(query?: string): Promise<CollectionResult> {
+  const result: CollectionResult = {
+    source: 'zAPI Investing News',
+    articlesFound: 0,
+    articlesInserted: 0,
+    errors: [],
+  };
+
+  const apiKey = process.env.ZAPI_KEY;
+  if (!apiKey || apiKey.includes('xxxxxxxx')) {
+    result.errors.push('ZAPI_KEY is not configured or is a placeholder.');
+    return result;
+  }
+
+  try {
+    const url = new URL('https://api.zpi.web.id/v1/finance:investing/news');
+    if (query) {
+      url.searchParams.set('query', query);
+    }
+
+    console.log(`[NewsCollector] Fetching news from zAPI: ${url.toString()}...`);
+    const response = await fetch(url.toString(), {
+      headers: {
+        'x-api-key': apiKey,
+        'Accept': 'application/json',
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`HTTP ${response.status}: ${errText || response.statusText}`);
+    }
+
+    const data = await response.json() as any;
+    const newsItems = data?.news || [];
+    result.articlesFound = newsItems.length;
+
+    if (newsItems.length === 0) {
+      return result;
+    }
+
+    const db = getDb();
+    const upsert = upsertNewsArticle(db);
+
+    const transaction = db.transaction(() => {
+      for (const item of newsItems) {
+        if (!item || !item.title || !item.url) continue;
+        const snippet = item.description || item.body || item.title;
+        const stockCodes = extractStockCodes(`${item.title} ${snippet}`);
+        const category = classifyCategory(item.title, snippet);
+        const pubDate = item.date || item.published || item.publishedAt || item.publishTime || new Date().toISOString();
+
+        try {
+          upsert.run({
+            title: item.title,
+            source: 'Investing.com (via zAPI)',
+            url: item.url,
+            published_at: parseRssDate(pubDate),
+            snippet: snippet.slice(0, 200),
+            stock_codes_json: JSON.stringify(stockCodes),
+            category,
+          });
+          result.articlesInserted++;
+        } catch (err) {
+          if (!(err instanceof Error && err.message.includes('UNIQUE'))) {
+            result.errors.push(`Insert error: ${err}`);
+          }
+        }
+      }
+    });
+
+    transaction();
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : String(error);
+    result.errors.push(errMsg);
+    console.warn(`[NewsCollector] zAPI News collection failed: ${errMsg}`);
+  }
+
+  return result;
 }

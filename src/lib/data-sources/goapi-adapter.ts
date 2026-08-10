@@ -274,7 +274,11 @@ export class GoApiAdapter implements DataSourceAdapter {
     }));
   }
 
-  async getBrokerSummary(): Promise<BrokerSummary[]> {
+  async getBrokerSummary(options?: {
+    date?: string;
+    code?: string;
+    length?: number;
+  }): Promise<BrokerSummary[]> {
     throw new Error('[GoAPI] Broker summary endpoint not available. Use Zapi.');
   }
 

@@ -231,10 +231,15 @@ export async function seedCompleteIssiData(
       net_foreign_shares, source
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'seeder')
     ON CONFLICT(stock_code, date) DO UPDATE SET
-      open = excluded.open, high = excluded.high, low = excluded.low, close = excluded.close,
-      volume = excluded.volume, value = excluded.value, previous = excluded.previous,
-      change_val = excluded.change_val, listed_shares = excluded.listed_shares,
-      net_foreign_shares = excluded.net_foreign_shares
+      open = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.open ELSE excluded.open END,
+      high = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.high ELSE excluded.high END,
+      low = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.low ELSE excluded.low END,
+      close = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.close ELSE excluded.close END,
+      volume = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.volume ELSE excluded.volume END,
+      value = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.value ELSE excluded.value END,
+      previous = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.previous ELSE excluded.previous END,
+      change_val = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.change_val ELSE excluded.change_val END,
+      source = CASE WHEN stock_daily.source LIKE 'reconciled%' THEN stock_daily.source ELSE excluded.source END
   `);
 
   const upsertFlow = db.prepare(`
@@ -243,8 +248,10 @@ export async function seedCompleteIssiData(
       foreign_buy_shares, foreign_sell_shares, net_foreign_shares, source
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'seeder')
     ON CONFLICT(stock_code, date) DO UPDATE SET
-      close = excluded.close, volume = excluded.volume,
-      net_foreign_shares = excluded.net_foreign_shares
+      close = CASE WHEN foreign_flow_daily.source LIKE 'reconciled%' THEN foreign_flow_daily.close ELSE excluded.close END,
+      volume = CASE WHEN foreign_flow_daily.source LIKE 'reconciled%' THEN foreign_flow_daily.volume ELSE excluded.volume END,
+      net_foreign_shares = CASE WHEN foreign_flow_daily.source LIKE 'reconciled%' THEN foreign_flow_daily.net_foreign_shares ELSE excluded.net_foreign_shares END,
+      source = CASE WHEN foreign_flow_daily.source LIKE 'reconciled%' THEN foreign_flow_daily.source ELSE excluded.source END
   `);
 
   const today = new Date();
@@ -284,6 +291,7 @@ export async function seedCompleteIssiData(
         { year: 2025, period: 'tw1', mult: 0.25 },
         { year: 2025, period: 'tw2', mult: 0.50 },
         { year: 2025, period: 'tw3', mult: 0.75 },
+        { year: 2025, period: 'audit', mult: 1.0 },
       ];
 
       for (const p of periods) {
@@ -305,6 +313,13 @@ export async function seedCompleteIssiData(
           baseInfo.shares
         );
         totalFinancialRecords++;
+      }
+
+      // Check if stock already has real daily prices in DB
+      const existing = db.prepare("SELECT COUNT(*) as c FROM stock_daily WHERE stock_code = ? AND source != 'seeder'").get(code) as { c: number };
+      if (existing.c >= 50) {
+        // Skip daily price seeding for this stock to preserve real market history!
+        continue;
       }
 
       // Generate 200D price series around base price, anchored to baseInfo.price on latest day

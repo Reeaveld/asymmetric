@@ -195,6 +195,12 @@ interface FinancialRow {
   earnings_per_share: number | null;
   book_value_per_share: number | null;
   shares_outstanding: number | null;
+  operating_cash_flow: number | null;
+  free_cash_flow: number | null;
+  ebitda: number | null;
+  current_ratio: number | null;
+  dividend_yield: number | null;
+  payout_ratio: number | null;
 }
 
 interface StockDailyRow {
@@ -337,9 +343,11 @@ export function analyzeFundamentals(stockCode: string): FundamentalMetrics {
   const ebit = financialData?.operating_income ?? null;
   const evToEbitVal = (enterpriseValue !== null && ebit !== null && ebit > 0)
     ? enterpriseValue / ebit : null;
-  const evToEbitdaVal = evToEbitVal;
+  const evToEbitdaVal = (enterpriseValue !== null && financialData?.ebitda && financialData.ebitda > 0)
+    ? enterpriseValue / financialData.ebitda
+    : evToEbitVal;
   const evToEbitdaReason = evToEbitdaVal === null
-    ? 'Data EBITDA tidak tersedia (D&A tidak terpisah)'
+    ? 'Data EBITDA tidak tersedia'
     : undefined;
 
   // PBV Band
@@ -405,16 +413,16 @@ export function analyzeFundamentals(stockCode: string): FundamentalMetrics {
   const debtToAssetsVal = (interestBearingDebt !== null && totalAssets !== null && totalAssets > 0)
     ? interestBearingDebt / totalAssets : null;
 
-  // Interest Coverage & Current Ratio & FCF — data likely not available in our schema
-  const interestCoverageVal: number | null = null;
-  const currentRatioVal: number | null = null;
-  const fcfVal: number | null = null;
+  // Interest Coverage & Current Ratio & FCF — loaded from Yahoo quoteSummary columns
+  const interestCoverageVal: number | null = null; // Interest coverage not available directly from yahoo
+  const currentRatioVal: number | null = financialData?.current_ratio ?? null;
+  const fcfVal: number | null = financialData?.free_cash_flow ?? null;
 
   // ===========================
   // DIVIDEND
   // ===========================
-  let dividendYieldVal: number | null = null;
-  let payoutRatioVal: number | null = null;
+  let dividendYieldVal: number | null = financialData?.dividend_yield ?? null;
+  let payoutRatioVal: number | null = financialData?.payout_ratio ?? null;
   let lastExDate: string | null = null;
   let lastCashPerShare: number | null = null;
 
@@ -656,13 +664,13 @@ export function analyzeFundamentals(stockCode: string): FundamentalMetrics {
       der: metric(derVal, 'x', noFinReason),
       debtToAssets: metric(debtToAssetsVal, 'pct', noFinReason),
       interestCoverage: metric(interestCoverageVal, 'x', 'Interest expense tidak tersedia dalam skema data'),
-      currentRatio: metric(currentRatioVal, 'x', 'Current assets/liabilities tidak tersedia dalam skema data'),
-      freeCashFlow: metric(fcfVal, 'currency', 'Data arus kas tidak tersedia dari sumber API'),
+      currentRatio: metric(currentRatioVal, 'x', !hasFinancialData ? noFinReason : 'Current ratio tidak tersedia'),
+      freeCashFlow: metric(fcfVal, 'currency', !hasFinancialData ? noFinReason : 'Free Cash Flow tidak tersedia'),
     },
 
     dividend: {
-      dividendYield: metric(dividendYieldVal, 'pct', !hasCompanyProfile ? 'Company profile belum tersedia' : 'Tidak ada data dividen'),
-      payoutRatio: metric(payoutRatioVal, 'pct', 'Data dividen atau EPS tidak lengkap'),
+      dividendYield: metric(dividendYieldVal, 'pct', !hasFinancialData ? noFinReason : 'Dividen yield tidak tersedia'),
+      payoutRatio: metric(payoutRatioVal, 'pct', !hasFinancialData ? noFinReason : 'Payout ratio tidak tersedia'),
       lastExDate,
       lastCashPerShare,
     },
@@ -698,10 +706,16 @@ export function analyzeFundamentals(stockCode: string): FundamentalMetrics {
     },
 
     cashFlow: {
-      operatingCashFlow: metric(null, 'currency', 'Data arus kas operasi tidak tersedia dari sumber API'),
-      capitalExpenditure: metric(null, 'currency', 'Data belanja modal tidak tersedia dari sumber API'),
-      freeCashFlowValue: metric(null, 'currency', 'Data arus kas tidak tersedia dari sumber API'),
-      note: 'Cash flow statement memerlukan parsing laporan keuangan XLSX yang belum diimplementasikan',
+      operatingCashFlow: metric(financialData?.operating_cash_flow ?? null, 'currency', !hasFinancialData ? noFinReason : 'Operating Cash Flow tidak tersedia'),
+      capitalExpenditure: metric(
+        (financialData?.operating_cash_flow !== null && financialData?.operating_cash_flow !== undefined && financialData?.free_cash_flow !== null && financialData?.free_cash_flow !== undefined)
+          ? (financialData.operating_cash_flow - financialData.free_cash_flow)
+          : null,
+        'currency',
+        !hasFinancialData ? noFinReason : 'Belanja modal tidak tersedia'
+      ),
+      freeCashFlowValue: metric(fcfVal, 'currency', !hasFinancialData ? noFinReason : 'Free Cash Flow tidak tersedia'),
+      note: fcfVal !== null ? 'Dihitung dari data Yahoo Finance Live API' : 'Cash flow statement memerlukan parsing laporan keuangan XLSX yang belum diimplementasikan',
     },
 
     growth: {

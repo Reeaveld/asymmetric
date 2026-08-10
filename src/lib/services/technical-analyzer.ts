@@ -217,7 +217,7 @@ export function analyzeTechnicals(stockCode: string): TechnicalMetrics {
   const closes = rawData.map(r => r.close);
   const volumes = rawData.map(r => r.volume);
 
-  const insufficientReason = `Data hanya ${dataPoints} hari (minimum ${MINIMUM_DATA_POINTS} hari)`;
+  const insufficientReason = `Data historis belum cukup (tersedia ${dataPoints} dari ${MINIMUM_DATA_POINTS} hari yang dibutuhkan)`;
 
   if (dataPoints < MINIMUM_DATA_POINTS) {
     return {
@@ -479,7 +479,7 @@ export function analyzeTechnicals(stockCode: string): TechnicalMetrics {
     };
   }
 
-  const noDataReason = `Data OHLCV tidak cukup (${dataPoints} hari)`;
+  const noDataReason = `Data historis belum cukup (tersedia ${dataPoints} dari ${MINIMUM_DATA_POINTS} hari yang dibutuhkan)`;
 
   return {
     code: stockCode,
@@ -491,7 +491,7 @@ export function analyzeTechnicals(stockCode: string): TechnicalMetrics {
     indicators: {
       sma20: indVal(sma20, price, noDataReason),
       sma50: indVal(sma50, price, noDataReason),
-      sma200: indVal(sma200, price, dataPoints < 200 ? 'Membutuhkan minimal 200 hari data' : noDataReason),
+      sma200: indVal(sma200, price, dataPoints < 200 ? `Data historis belum cukup (tersedia ${dataPoints} dari 200 hari yang dibutuhkan)` : noDataReason),
       ema12: indVal(ema12, price, noDataReason),
       ema26: indVal(ema26, price, noDataReason),
       macd,

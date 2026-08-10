@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
     // Check system capabilities
     const db = getDb();
-    const isGeminiConfigured = !!(process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY.includes('your_'));
+    const isOpenRouterConfigured = !!(process.env.OPENROUTER_API_KEY && !process.env.OPENROUTER_API_KEY.includes('your_'));
     const isZapiConfigured = !!(process.env.ZAPI_KEY && !process.env.ZAPI_KEY.includes('xxxxxxxx'));
 
     const stockDailyCount = (db.prepare('SELECT COUNT(*) as c FROM stock_daily').get() as { c: number }).c;
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
       meetsThresholdCount,
       highConfidenceCount,
       systemStatus: {
-        geminiConfigured: isGeminiConfigured,
+        openrouterConfigured: isOpenRouterConfigured,
         zapiConfigured: isZapiConfigured,
         stockDailyRecords: stockDailyCount,
         newsArticlesRecords: newsCount,

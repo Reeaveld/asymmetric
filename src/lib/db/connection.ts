@@ -60,6 +60,25 @@ function runMigrations(db: Database.Database): void {
   const schema = fs.readFileSync(schemaPath, 'utf-8');
   db.exec(schema);
   console.log('[DB] Schema migration applied');
+
+  // Dynamic migrations: Add columns to financial_data if they don't exist
+  const columnsToAdd = [
+    { name: 'operating_cash_flow', type: 'REAL' },
+    { name: 'free_cash_flow', type: 'REAL' },
+    { name: 'ebitda', type: 'REAL' },
+    { name: 'current_ratio', type: 'REAL' },
+    { name: 'dividend_yield', type: 'REAL' },
+    { name: 'payout_ratio', type: 'REAL' }
+  ];
+
+  for (const col of columnsToAdd) {
+    try {
+      db.exec(`ALTER TABLE financial_data ADD COLUMN ${col.name} ${col.type}`);
+      console.log(`[DB] Migration: Added column ${col.name} to financial_data`);
+    } catch {
+      // Column probably already exists, ignore
+    }
+  }
 }
 
 /**

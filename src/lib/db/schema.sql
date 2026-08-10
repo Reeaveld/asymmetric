@@ -129,6 +129,13 @@ CREATE TABLE IF NOT EXISTS financial_data (
   earnings_per_share REAL,
   book_value_per_share REAL,
   shares_outstanding INTEGER,
+  -- Additional metrics from Yahoo quoteSummary
+  operating_cash_flow REAL,
+  free_cash_flow REAL,
+  ebitda REAL,
+  current_ratio REAL,
+  dividend_yield REAL,
+  payout_ratio REAL,
   -- Metadata
   parsed_at TEXT NOT NULL DEFAULT (datetime('now')),
   source_file TEXT,
@@ -288,4 +295,26 @@ CREATE TABLE IF NOT EXISTS data_source_metrics (
   last_success TEXT,
   last_updated TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Stock-Specific Broker Summary (per stock per broker per day)
+CREATE TABLE IF NOT EXISTS stock_broker_summary (
+  stock_code TEXT NOT NULL,
+  date TEXT NOT NULL,
+  broker_code TEXT NOT NULL,
+  buy_volume INTEGER DEFAULT 0,
+  buy_value REAL DEFAULT 0,
+  buy_frequency INTEGER DEFAULT 0,
+  sell_volume INTEGER DEFAULT 0,
+  sell_value REAL DEFAULT 0,
+  sell_frequency INTEGER DEFAULT 0,
+  net_volume INTEGER DEFAULT 0,
+  net_value REAL DEFAULT 0,
+  source TEXT NOT NULL,
+  fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (stock_code, date, broker_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_broker_code ON stock_broker_summary(stock_code);
+CREATE INDEX IF NOT EXISTS idx_stock_broker_date ON stock_broker_summary(date);
+
 

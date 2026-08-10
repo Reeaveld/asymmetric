@@ -18,6 +18,7 @@ import type {
 import { ZapiAdapter } from './zapi-adapter';
 import { GoApiAdapter } from './goapi-adapter';
 import { YahooAdapter } from './yahoo-adapter';
+import { IndexAlphaAdapter } from './indexalpha-adapter';
 
 interface AdapterHealth {
   name: string;
@@ -258,9 +259,26 @@ export class AdapterManager {
 
   async getBrokerSummary(options?: {
     date?: string;
+    code?: string;
     length?: number;
   }): Promise<BrokerSummary[]> {
-    return this.withFallback('getBrokerSummary', [options], 'broker-summary');
+    // Try Index Alpha specifically for stock-level broker summaries if key is set
+    const indexAlpha = new IndexAlphaAdapter();
+    if (await indexAlpha.isAvailable() && options?.code) {
+      try {
+        const start = Date.now();
+        const result = await indexAlpha.getBrokerSummary(options);
+        if (result && result.length > 0) {
+          const elapsed = Date.now() - start;
+          // Log success to metrics log
+          this.log(indexAlpha.name, `broker-summary/${options.code}`, 'success', elapsed, result.length);
+          return result;
+        }
+      } catch (err) {
+        console.warn(`[AdapterManager] Index Alpha broker summary failed: ${err instanceof Error ? err.message : String(err)}. Falling back...`);
+      }
+    }
+    return this.withFallback('getBrokerSummary', [options], `broker-summary${options?.code ? '/' + options.code : ''}`);
   }
 
   async getForeignFlow(options?: {
@@ -269,6 +287,21 @@ export class AdapterManager {
     sort?: string;
     length?: number;
   }): Promise<ForeignFlow[]> {
+    // Try Index Alpha specifically for stock-level foreign flow if key is set
+    const indexAlpha = new IndexAlphaAdapter();
+    if (await indexAlpha.isAvailable() && options?.code) {
+      try {
+        const start = Date.now();
+        const result = await indexAlpha.getForeignFlow(options);
+        if (result && result.length > 0) {
+          const elapsed = Date.now() - start;
+          this.log(indexAlpha.name, `foreign-flow/${options.code}`, 'success', elapsed, result.length);
+          return result;
+        }
+      } catch (err) {
+        console.warn(`[AdapterManager] Index Alpha foreign flow failed: ${err instanceof Error ? err.message : String(err)}. Falling back...`);
+      }
+    }
     return this.withFallback('getForeignFlow', [options], 'foreign-flow');
   }
 

@@ -17,6 +17,7 @@ export interface BandarmologyMetrics {
     foreignFlowDays: number;
     hasBrokerMapping: boolean;
     hasStockDaily: boolean;
+    hasBrokerSummary: boolean;
   };
 
   foreignFlow: {
@@ -32,6 +33,10 @@ export interface BandarmologyMetrics {
   institutionalActivity: {
     note: string;
     available: boolean;
+    cr3Buy?: number;
+    cr3Sell?: number;
+    topBuyers?: string[];
+    topSellers?: string[];
   };
 
   signals: BandarmologySignalItem[];
@@ -126,10 +131,34 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
     LIMIT 30
   `).all(stockCode) as StockDailyRow[];
 
+  // --- Fetch broker summary data ---
+  const latestBrokerDateRow = db.prepare(`
+    SELECT MAX(date) as max_date FROM stock_broker_summary WHERE stock_code = ?
+  `).get(stockCode) as { max_date: string | null } | undefined;
+
+  let brokerData: Array<{
+    broker_code: string;
+    buy_value: number;
+    sell_value: number;
+    net_value: number;
+    buy_volume: number;
+    sell_volume: number;
+    net_volume: number;
+  }> = [];
+
+  if (latestBrokerDateRow?.max_date) {
+    brokerData = db.prepare(`
+      SELECT broker_code, buy_value, sell_value, net_value, buy_volume, sell_volume, net_volume
+      FROM stock_broker_summary
+      WHERE stock_code = ? AND date = ?
+    `).all(stockCode, latestBrokerDateRow.max_date) as any[];
+  }
+
   // --- Data Availability ---
   const hasForeignFlow = foreignFlowData.length > 0;
   const foreignFlowDays = foreignFlowData.length;
   const hasStockDaily = stockDaily.length > 0;
+  const hasBrokerSummary = brokerData.length > 0;
 
   // Check if broker_mapping table has data
   let hasBrokerMapping = false;
@@ -141,12 +170,13 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
   }
 
   const noFlowReason = 'Data foreign flow belum tersedia — jalankan ingesti data terlebih dahulu';
+  const noBrokerReason = 'Data broker summary belum tersedia — jalankan ingesti data terlebih dahulu';
 
-  if (!hasForeignFlow) {
+  if (!hasForeignFlow && !hasBrokerSummary) {
     return {
       code: stockCode,
       date: today,
-      dataAvailability: { hasForeignFlow, foreignFlowDays, hasBrokerMapping, hasStockDaily },
+      dataAvailability: { hasForeignFlow, foreignFlowDays, hasBrokerMapping, hasStockDaily, hasBrokerSummary },
       foreignFlow: {
         netForeign5D: flowMetric(null, noFlowReason),
         netForeign10D: flowMetric(null, noFlowReason),
@@ -157,7 +187,7 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
         trendStrength: null,
       },
       institutionalActivity: {
-        note: 'Data broker summary belum tersedia',
+        note: noBrokerReason,
         available: false,
       },
       signals: [],
@@ -166,8 +196,8 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
   }
 
   // --- Calculate Foreign Flow Metrics ---
-
   const calcNetFlow = (days: number): number | null => {
+    if (!hasForeignFlow) return null;
     const slice = foreignFlowData.slice(0, Math.min(days, foreignFlowData.length));
     if (slice.length === 0) return null;
     return slice.reduce((sum, r) => sum + (r.net_foreign_shares || 0), 0);
@@ -186,8 +216,7 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
   let trend: 'accumulating' | 'distributing' | 'neutral' | null = null;
   let trendStrength: number | null = null;
 
-  if (netForeign5D !== null && netForeign10D !== null && netForeign20D !== null) {
-    // Count consecutive positive/negative days
+  if (hasForeignFlow && netForeign5D !== null && netForeign10D !== null && netForeign20D !== null) {
     let consecutivePositive = 0;
     let consecutiveNegative = 0;
 
@@ -201,7 +230,6 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
       }
     }
 
-    // Count positive vs negative days in last 20
     const positiveDays = slice20.filter(r => (r.net_foreign_shares || 0) > 0).length;
     const negativeDays = slice20.filter(r => (r.net_foreign_shares || 0) < 0).length;
 
@@ -285,52 +313,138 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
     }
   }
 
+  // --- Calculate Broker Summary & Concentration ---
+  let institutionalActivity = {
+    note: noBrokerReason,
+    available: false,
+    cr3Buy: 0,
+    cr3Sell: 0,
+    topBuyers: [] as string[],
+    topSellers: [] as string[],
+  };
+
+  if (hasBrokerSummary) {
+    const topBuyers = [...brokerData].sort((a, b) => b.buy_value - a.buy_value).slice(0, 3);
+    const topSellers = [...brokerData].sort((a, b) => b.sell_value - a.sell_value).slice(0, 3);
+
+    const totalBuyValue = brokerData.reduce((sum, r) => sum + r.buy_value, 0);
+    const totalSellValue = brokerData.reduce((sum, r) => sum + r.sell_value, 0);
+
+    const cr3Buy = totalBuyValue > 0 ? (topBuyers.reduce((sum, r) => sum + r.buy_value, 0) / totalBuyValue) : 0;
+    const cr3Sell = totalSellValue > 0 ? (topSellers.reduce((sum, r) => sum + r.sell_value, 0) / totalSellValue) : 0;
+
+    // Classify using broker mapping
+    const brokerCategories = new Map<string, string>();
+    try {
+      const mappings = db.prepare('SELECT broker_code, category FROM broker_mapping').all() as { broker_code: string; category: string }[];
+      for (const m of mappings) {
+        brokerCategories.set(m.broker_code, m.category);
+      }
+    } catch {}
+
+    let retailNetValue = 0;
+    let institutionalNetValue = 0;
+
+    for (const r of brokerData) {
+      const cat = brokerCategories.get(r.broker_code) || 'unknown';
+      if (cat === 'retail_digital') {
+        retailNetValue += r.net_value;
+      } else if (cat === 'institution_local' || cat === 'institution_foreign') {
+        institutionalNetValue += r.net_value;
+      }
+    }
+
+    // Bullish signal: retail selling, institutions buying
+    if (retailNetValue < -1e6 && institutionalNetValue > 1e6) {
+      signals.push({
+        type: 'hidden_accumulation',
+        description: `Akumulasi broker: Retail net-sell (Rp ${Math.round(Math.abs(retailNetValue)).toLocaleString('id-ID')}), diserap oleh institusi.`,
+        confidence: 0.85,
+        daysDetected: 1,
+      });
+    }
+
+    // High buyer concentration signal (accumulation)
+    if (cr3Buy - cr3Sell > 0.15) {
+      signals.push({
+        type: 'hidden_accumulation',
+        description: `CR3 Buyers (${(cr3Buy*100).toFixed(0)}%) jauh lebih terkonsentrasi dibanding CR3 Sellers (${(cr3Sell*100).toFixed(0)}%).`,
+        confidence: 0.80,
+        daysDetected: 1,
+      });
+    } else if (cr3Sell - cr3Buy > 0.15) {
+      signals.push({
+        type: 'hidden_distribution',
+        description: `CR3 Sellers (${(cr3Sell*100).toFixed(0)}%) jauh lebih terkonsentrasi dibanding CR3 Buyers (${(cr3Buy*100).toFixed(0)}%).`,
+        confidence: 0.80,
+        daysDetected: 1,
+      });
+    }
+
+    institutionalActivity = {
+      note: `Top 3 Buyers (${topBuyers.map(b => b.broker_code).join(', ')}) vs Top 3 Sellers (${topSellers.map(s => s.broker_code).join(', ')}). CR3 Buy: ${(cr3Buy*100).toFixed(1)}%, CR3 Sell: ${(cr3Sell*100).toFixed(1)}%.`,
+      available: true,
+      cr3Buy,
+      cr3Sell,
+      topBuyers: topBuyers.map(b => b.broker_code),
+      topSellers: topSellers.map(s => s.broker_code),
+    };
+  }
+
   // --- Score Calculation ---
   let scoreResult: BandarmologyScoreResult | null = null;
 
+  // Let's compute a baseline score from either foreign flow or broker concentrations
+  let ffScore = 50;
   if (hasForeignFlow && foreignFlowDays >= 5) {
-    // Foreign Flow Score (40%)
-    let ffScore = 50;
     if (netForeign5D !== null && netForeign5D > 0) ffScore += 15;
     if (netForeign10D !== null && netForeign10D > 0) ffScore += 10;
     if (netForeign20D !== null && netForeign20D > 0) ffScore += 10;
     if (trend === 'accumulating') ffScore += 15;
     else if (trend === 'distributing') ffScore -= 20;
     ffScore = clamp(ffScore);
+  }
 
-    // Accumulation Score (40%)
-    let accScore = 50;
-    const accSignals = signals.filter(s => s.type === 'hidden_accumulation');
-    const distSignals = signals.filter(s => s.type === 'hidden_distribution');
-    if (accSignals.length > 0) accScore += 25;
-    if (distSignals.length > 0) accScore -= 25;
+  // Accumulation Score (40%)
+  let accScore = 50;
+  const accSignals = signals.filter(s => s.type === 'hidden_accumulation');
+  const distSignals = signals.filter(s => s.type === 'hidden_distribution');
+  if (accSignals.length > 0) accScore += 25;
+  if (distSignals.length > 0) accScore -= 25;
+
+  if (hasForeignFlow && totalBuy > 0 && totalSell > 0) {
     if (totalBuy > totalSell * 1.5) accScore += 15;
     else if (totalSell > totalBuy * 1.5) accScore -= 15;
-    accScore = clamp(accScore);
-
-    // Anomaly Score (20%)
-    let anomalyScore = 50;
-    const anomalies = signals.filter(s => s.type === 'volume_anomaly');
-    if (anomalies.length > 0) anomalyScore += 20;
-    anomalyScore = clamp(anomalyScore);
-
-    const overall = Math.round(
-      ffScore * 0.40 + accScore * 0.40 + anomalyScore * 0.20
-    );
-
-    scoreResult = {
-      overall: clamp(overall),
-      foreignFlowScore: ffScore,
-      accumulationScore: accScore,
-      anomalyScore,
-      confidence: foreignFlowDays >= 20 ? 'high' : foreignFlowDays >= 10 ? 'medium' : 'low',
-    };
   }
+
+  if (hasBrokerSummary) {
+    if (institutionalActivity.cr3Buy - institutionalActivity.cr3Sell > 0.15) accScore += 15;
+    else if (institutionalActivity.cr3Sell - institutionalActivity.cr3Buy > 0.15) accScore -= 15;
+  }
+  accScore = clamp(accScore);
+
+  // Anomaly Score (20%)
+  let anomalyScore = 50;
+  const anomalies = signals.filter(s => s.type === 'volume_anomaly');
+  if (anomalies.length > 0) anomalyScore += 20;
+  anomalyScore = clamp(anomalyScore);
+
+  const overall = Math.round(
+    ffScore * 0.40 + accScore * 0.40 + anomalyScore * 0.20
+  );
+
+  scoreResult = {
+    overall: clamp(overall),
+    foreignFlowScore: ffScore,
+    accumulationScore: accScore,
+    anomalyScore,
+    confidence: (foreignFlowDays >= 20 || hasBrokerSummary) ? 'high' : foreignFlowDays >= 10 ? 'medium' : 'low',
+  };
 
   return {
     code: stockCode,
     date: today,
-    dataAvailability: { hasForeignFlow, foreignFlowDays, hasBrokerMapping, hasStockDaily },
+    dataAvailability: { hasForeignFlow, foreignFlowDays, hasBrokerMapping, hasStockDaily, hasBrokerSummary },
 
     foreignFlow: {
       netForeign5D: flowMetric(netForeign5D, noFlowReason),
@@ -342,12 +456,7 @@ export function analyzeBandarmology(stockCode: string): BandarmologyMetrics {
       trendStrength,
     },
 
-    institutionalActivity: {
-      note: hasBrokerMapping
-        ? 'Data klasifikasi broker tersedia, analisis per-broker belum diimplementasikan dalam versi ini'
-        : 'Data broker summary belum tersedia — jalankan seed-broker-mapping dan ingesti data',
-      available: false,
-    },
+    institutionalActivity,
 
     signals,
     score: scoreResult,
