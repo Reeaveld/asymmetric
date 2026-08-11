@@ -194,6 +194,33 @@ export function calculateFullAnalysis(
     // Normalize confidence weight
     confidenceWeight = confidenceWeight / totalWeight;
 
+    // Liquidity & Penny Stock Penalty Adjustment
+    let liquidityMultiplier = 1.0;
+    let pricePenalty = 1.0;
+    
+    const avgVolume20 = technical.indicators.volumeAnalysis?.avgVolume20 || 0;
+    const currentPriceVal = technical.currentPrice || 0;
+    const avgValue20 = avgVolume20 * currentPriceVal;
+
+    // Penalty 1: If average daily transaction value is below 1 Billion Rupiah (1e9), scale confidence down smoothly
+    if (avgValue20 < 1_000_000_000) {
+      liquidityMultiplier = 0.3 + 0.7 * (avgValue20 / 1_000_000_000);
+      if (avgValue20 === 0) {
+        limitations.push('Likuiditas transaksi sangat rendah atau tidak aktif (20-day ADTV = Rp 0)');
+      } else {
+        limitations.push(`Likuiditas transaksi rendah (20-day ADTV = Rp ${Math.round(avgValue20).toLocaleString('id-ID')})`);
+      }
+    }
+
+    // Penalty 2: Penny stock penalty (price below Rp 100)
+    if (currentPriceVal > 0 && currentPriceVal < 100) {
+      pricePenalty = 0.5 + 0.5 * (currentPriceVal / 100);
+      limitations.push(`Faktor risiko saham gocap/penny stock aktif (Harga Rp ${currentPriceVal} < Rp 100)`);
+    }
+
+    // Apply combined multipliers to confidence weight
+    confidenceWeight = confidenceWeight * liquidityMultiplier * pricePenalty;
+
     // Target Upside & Downside estimation
     // Based on PBV band (if available) or technical levels
     const currentPrice = fundamental.valuation.marketCap.value !== null && technical.currentPrice && technical.currentPrice > 1

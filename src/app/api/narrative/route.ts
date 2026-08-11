@@ -34,10 +34,19 @@ export async function GET(request: Request) {
       analyzedAt: (row.analyzed_at as string) || '',
     }));
 
+    const targetDate = date || narratives[0]?.date || new Date().toISOString().split('T')[0];
+    const totalRow = db.prepare(`
+      SELECT COUNT(DISTINCT stock_code) as total
+      FROM narrative_analysis
+      WHERE date = ?
+    `).get(targetDate) as { total: number } | undefined;
+    const totalAnalyzed = totalRow?.total || narratives.length;
+
     return NextResponse.json({
       success: true,
       data: narratives,
       count: narratives.length,
+      totalAnalyzed,
       date: narratives[0]?.date || null,
       disclaimer: 'Narrative Intelligence bukan rekomendasi investasi. ' +
         'Selalu validasi silang dengan analisis fundamental, bandarmologi, dan teknikal.',

@@ -188,27 +188,7 @@ export async function analyzeStockNarrative(
   const db = getDb();
   ensureNarrativeTables(db);
 
-  // Dynamically collect targeted news from Google News RSS to complement general feed
-  // Optimization: Skip targeted network fetch if we already have fresh articles in the DB (saves avg 661ms per stock)
-  let skipFetch = false;
-  try {
-    const freshArticles = getRecentNewsByStock(db, stockCode, 1); // Last 24 hours
-    if (freshArticles.length >= 3) {
-      console.log(`[NarrativeAnalyzer] ${stockCode} already has ${freshArticles.length} fresh articles in DB. Skipping Google News RSS fetch.`);
-      skipFetch = true;
-    }
-  } catch {
-    // Ignore error, fallback to normal fetch
-  }
 
-  if (!skipFetch) {
-    try {
-      const { collectNewsForStock } = await import('./news-collector');
-      await collectNewsForStock(stockCode);
-    } catch (err) {
-      console.warn(`[NarrativeAnalyzer] Targeted news collection failed for ${stockCode}:`, err);
-    }
-  }
 
   // Get recent news for this stock
   const rawArticles = getRecentNewsByStock(db, stockCode, 14);
@@ -375,6 +355,7 @@ export async function analyzeAllNarratives(
   let analyzed = 0;
   let skipped = 0;
   let failed = 0;
+  let isDailyLimitExceeded = false;
   const results: NarrativeAnalysis[] = new Array(stockCodes.length);
 
   // Get stock names from company_profiles if available
@@ -396,6 +377,10 @@ export async function analyzeAllNarratives(
 
   async function worker() {
     while (true) {
+      if (isDailyLimitExceeded) {
+        break;
+      }
+
       // Get the next index atomically
       const myIndex = index++;
       if (myIndex >= stockCodes.length) {
@@ -421,9 +406,14 @@ export async function analyzeAllNarratives(
         }
       } catch (error) {
         failed++;
+        const errMsg = error instanceof Error ? error.message : String(error);
         console.error(
-          `[NarrativeAnalyzer] ${code}: Failed — ${error instanceof Error ? error.message : error}`
+          `[NarrativeAnalyzer] ${code}: Failed — ${errMsg}`
         );
+        if (errMsg.includes('OpenRouter Daily Free Limit Exceeded')) {
+          console.warn(`[NarrativeAnalyzer] OpenRouter daily limit exhausted. Stopping all workers.`);
+          isDailyLimitExceeded = true;
+        }
       }
 
       // Add a tiny rate limit spacing between starting requests (e.g. 500ms)
@@ -441,6 +431,14 @@ export async function analyzeAllNarratives(
   console.log(
     `[NarrativeAnalyzer] Batch complete. Analyzed: ${analyzed}, Skipped: ${skipped}, Failed: ${failed}`
   );
+
+  // Save daily limit exhaustion status to app_config
+  try {
+    db.prepare("INSERT OR REPLACE INTO app_config (key, value, updated_at) VALUES ('openrouter_daily_limit_exceeded', ?, datetime('now'))")
+      .run(isDailyLimitExceeded ? 'true' : 'false');
+  } catch (err) {
+    console.warn('[NarrativeAnalyzer] Failed to save OpenRouter limit status:', err);
+  }
 
   return { analyzed, skipped, failed, results: filteredResults };
 }

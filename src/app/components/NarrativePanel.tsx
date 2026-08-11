@@ -17,6 +17,7 @@ interface NarrativeApiResponse {
   success: boolean;
   data: NarrativeAnalysis[];
   count: number;
+  totalAnalyzed?: number;
   date: string | null;
   disclaimer: string;
   error?: string;
@@ -30,7 +31,7 @@ export default function NarrativePanel() {
   const [lastAction, setLastAction] = useState<string | null>(null);
 
   const { data, error, isLoading, mutate } = useSWR<NarrativeApiResponse>(
-    '/api/narrative?limit=20',
+    '/api/narrative?limit=50',
     fetcher,
     {
       refreshInterval: 60000, // refresh every 60s
@@ -109,16 +110,21 @@ export default function NarrativePanel() {
 
       {/* Panel Header */}
       <div className={styles.panelHeader}>
-        <div className={styles.panelTitle}>
-          <span className={styles.panelTitleTag}>NARRATIVE</span>
-          <h2 className={styles.panelTitleText}>
-            Top Narrative Stocks
-            {hasData && (
-              <span className={styles.panelTitleCount}>
-                ({narratives.length} saham)
-              </span>
-            )}
-          </h2>
+        <div className={styles.panelTitleContainer}>
+          <div className={styles.panelTitle}>
+            <span className={styles.panelTitleTag}>NARRATIVE</span>
+            <h2 className={styles.panelTitleText}>
+              Top Narrative Stocks
+              {hasData && (
+                <span className={styles.panelTitleCount}>
+                  ({narratives.length} saham)
+                </span>
+              )}
+            </h2>
+          </div>
+          <p className={styles.panelSubtitle}>
+            Menampilkan {narratives.length} saham dengan sinyal narasi terkuat dari total {data?.totalAnalyzed || narratives.length || 0} saham syariah yang dianalisis hari ini.
+          </p>
         </div>
 
         <div className={styles.panelActions}>

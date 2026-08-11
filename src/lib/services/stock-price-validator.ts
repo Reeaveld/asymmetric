@@ -308,14 +308,35 @@ export async function syncSingleStockPrice(
           last_success = datetime('now')
       `);
 
+      const insertValLog = db.prepare(`
+        INSERT INTO price_validation_logs (
+          stock_code, date, source, close_price, previous_price, change_pct, status, reconciliation_method, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+
       for (const s of sources) {
         const isSuccess = s.success && s.price > 0 ? 1 : 0;
         const isError = !s.success ? 1 : 0;
-        const isAnomaly = s.success && Math.abs(s.price - reconciled.finalPrice) / reconciled.finalPrice > 0.15 ? 1 : 0;
+        const devPct = reconciled.finalPrice > 0 ? Math.abs(s.price - reconciled.finalPrice) / reconciled.finalPrice : 0;
+        const isAnomaly = s.success && devPct > 0.15 ? 1 : 0;
         recordMetric.run(s.source, isSuccess, isError, isAnomaly);
+
+        if (isAnomaly) {
+          insertValLog.run(
+            stockCode.toUpperCase(),
+            dateStr,
+            s.source,
+            s.price,
+            reconciled.previousPrice || s.price,
+            devPct,
+            'anomaly_rejected',
+            reconciled.reconciliationMethod,
+            `Outlier detected: Deviasi harga ${s.source} (Rp ${s.price}) sebesar ${(devPct * 100).toFixed(2)}% dari harga akhir (Rp ${reconciled.finalPrice}).`
+          );
+        }
       }
-    } catch {
-      // Table created during DB migration
+    } catch (err) {
+      console.warn('[PriceValidator] Failed to write metrics/validation logs:', err);
     }
   }
 

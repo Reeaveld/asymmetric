@@ -106,12 +106,18 @@ export async function callOpenRouter(
       if (!response.ok) {
         const errBody = await response.text().catch(() => '');
         
-        // Handle server-side HTTP 429 Rate Limit with exponential backoff
-        if (response.status === 429 && attempt < maxAttempts - 1) {
-          const backoffMs = 2000 * Math.pow(2, attempt);
-          console.warn(`[OpenRouter 429] Too Many Requests. Retrying in ${backoffMs}ms... (attempt ${attempt + 1}/${maxAttempts})`);
-          await new Promise(resolve => setTimeout(resolve, backoffMs));
-          continue;
+        // Handle server-side HTTP 429 Rate Limit
+        if (response.status === 429) {
+          if (errBody.includes('free-models-per-day') || errBody.includes('Rate limit exceeded')) {
+            throw new Error('OpenRouter Daily Free Limit Exceeded: Batas kuota gratis harian OpenRouter (50 request) telah habis.');
+          }
+          
+          if (attempt < maxAttempts - 1) {
+            const backoffMs = 2000 * Math.pow(2, attempt);
+            console.warn(`[OpenRouter 429] Too Many Requests. Retrying in ${backoffMs}ms... (attempt ${attempt + 1}/${maxAttempts})`);
+            await new Promise(resolve => setTimeout(resolve, backoffMs));
+            continue;
+          }
         }
 
         throw new Error(`[OpenRouter HTTP ${response.status}] ${errBody}`);

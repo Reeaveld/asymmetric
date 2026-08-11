@@ -373,15 +373,31 @@ export async function collectAllNews(): Promise<{
 
   console.log(`[NewsCollector] Starting collection from ${RSS_SOURCES.length} sources (DES 2026 ground truth active)...`);
 
-  for (const source of RSS_SOURCES) {
-    const result = await collectFromRss(source);
-    results.push(result);
-    totalFound += result.articlesFound;
-    totalInserted += result.articlesInserted;
+  // Concurrency pool for RSS feeds (limit to 4 concurrent workers)
+  const rssConcurrency = 4;
+  let rssIndex = 0;
+  
+  const rssWorkers = Array.from({ length: rssConcurrency }, async () => {
+    while (true) {
+      const idx = rssIndex++;
+      if (idx >= RSS_SOURCES.length) break;
+      const source = RSS_SOURCES[idx];
 
-    // Small delay between sources to be polite
-    await new Promise(resolve => setTimeout(resolve, 1000));
-  }
+      try {
+        const result = await collectFromRss(source);
+        results.push(result);
+        totalFound += result.articlesFound;
+        totalInserted += result.articlesInserted;
+      } catch (err) {
+        console.error(`[NewsCollector] Failed to collect from ${source.name}:`, err);
+      }
+      
+      // Polite delay between sources per worker
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  });
+
+  await Promise.all(rssWorkers);
 
   // Call zAPI investing news if API key is valid
   try {

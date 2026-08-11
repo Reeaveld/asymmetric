@@ -266,3 +266,15 @@
   flex-shrink: 0;
   margin-top: 1px;
 }
+
+.panelTitleContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.panelSubtitle {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  margin: 0;
+}

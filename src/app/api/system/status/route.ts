@@ -79,10 +79,23 @@ export async function GET(request: NextRequest) {
       controlTestResults = await runControlGroupPriceTest();
     }
 
+    let isDailyLimitExceeded = false;
+    try {
+      const limitExceededRow = db.prepare("SELECT value FROM app_config WHERE key = 'openrouter_daily_limit_exceeded'").get() as { value: string } | undefined;
+      isDailyLimitExceeded = limitExceededRow?.value === 'true';
+    } catch {
+      // Table or key might not exist yet
+    }
+
     return NextResponse.json({
       success: true,
       apiKeys: {
-        openrouter: { configured: hasOpenRouter, status: hasOpenRouter ? 'active' : 'missing', model: 'nvidia/nemotron-3-super-120b-a12b:free' },
+        openrouter: { 
+          configured: hasOpenRouter, 
+          status: hasOpenRouter ? 'active' : 'missing', 
+          model: 'nvidia/nemotron-3-super-120b-a12b:free',
+          dailyLimitExceeded: isDailyLimitExceeded
+        },
         zapi: { configured: hasZapi, status: hasZapi ? 'active' : 'placeholder' },
         yahoo: { configured: true, status: 'active (public_free)' },
       },
