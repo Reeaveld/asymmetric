@@ -4,9 +4,9 @@
   align-items: center;
   justify-content: center;
   padding: 36px 28px;
-  background: rgba(30, 41, 67, 0.35);
+  background: rgba(15, 23, 42, 0.35);
   backdrop-filter: var(--backdrop-blur);
-  border: var(--glass-border);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   text-align: center;
   margin: 16px 0;
@@ -18,8 +18,8 @@
   letter-spacing: 0.8px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral);
   margin-bottom: 12px;
 }
 
@@ -44,7 +44,7 @@
   background: rgba(15, 23, 42, 0.5);
   padding: 8px 16px;
   border-radius: var(--radius-md);
-  border: var(--glass-border);
+  border: 1px solid var(--border-subtle);
   margin-bottom: 16px;
 }
 
@@ -63,6 +63,6 @@
 }
 
 .actionBtn:hover {
-  background: var(--accent-primary-light);
+  background: #2563eb;
   transform: translateY(-1px);
 }

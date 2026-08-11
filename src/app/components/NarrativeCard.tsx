@@ -17,11 +17,9 @@ interface NarrativeCardProps {
 // --- Score color computation ---
 
 function getScoreColor(score: number): string {
-  if (score >= 0.8) return '#10b981'; // green
-  if (score >= 0.6) return '#6366f1'; // indigo
-  if (score >= 0.4) return '#eab308'; // yellow
-  if (score >= 0.2) return '#f97316'; // orange
-  return '#ef4444';                   // red
+  if (score >= 0.70) return '#10b981'; // Emerald Green (high)
+  if (score >= 0.40) return '#f59e0b'; // Amber (medium)
+  return '#ef4444';                   // Crimson Red (low)
 }
 
 // --- Direction config ---

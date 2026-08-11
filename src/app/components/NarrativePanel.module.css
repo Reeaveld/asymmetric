@@ -13,15 +13,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-lg);
-  gap: var(--space-md);
+  margin-bottom: 24px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
 .panelTitle {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 8px;
 }
 
 .panelTitleIcon {
@@ -40,13 +40,13 @@
   font-size: 13px;
   color: var(--text-tertiary);
   font-weight: 400;
-  margin-left: var(--space-sm);
+  margin-left: 8px;
 }
 
 .panelActions {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 8px;
 }
 
 /* --- Action Buttons --- */
@@ -79,13 +79,13 @@
 }
 
 .actionBtnPrimary {
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  background: linear-gradient(135deg, var(--accent-primary), #1d4ed8);
   border-color: transparent;
   color: white;
 }
 
 .actionBtnPrimary:hover {
-  opacity: 0.9;
+  opacity: 0.95;
   box-shadow: var(--shadow-glow);
 }
 
@@ -108,7 +108,7 @@
 .cardsGrid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--space-md);
+  gap: 20px;
 }
 
 @media (min-width: 900px) {
@@ -130,7 +130,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-2xl) var(--space-xl);
+  padding: 48px 24px;
   text-align: center;
   background: var(--bg-card);
   border-radius: var(--radius-lg);
@@ -139,7 +139,7 @@
 
 .emptyIcon {
   font-size: 48px;
-  margin-bottom: var(--space-md);
+  margin-bottom: 16px;
   opacity: 0.5;
 }
 
@@ -147,7 +147,7 @@
   font-size: 18px;
   font-weight: 600;
   color: var(--text-primary);
-  margin-bottom: var(--space-sm);
+  margin-bottom: 8px;
 }
 
 .emptyDesc {
@@ -158,9 +158,9 @@
 }
 
 .emptyActions {
-  margin-top: var(--space-lg);
+  margin-top: 24px;
   display: flex;
-  gap: var(--space-sm);
+  gap: 8px;
 }
 
 /* --- Skeleton Loading --- */
@@ -169,15 +169,15 @@
   background: var(--bg-card);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
-  padding: var(--space-lg);
+  padding: 24px;
   animation: fadeIn 0.3s ease-out both;
 }
 
 .skeletonHeader {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-md);
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .skeletonLine {
@@ -213,14 +213,14 @@
 .statusBar {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
+  gap: 16px;
+  padding: 8px 16px;
   border-radius: var(--radius-md);
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   font-size: 12px;
   color: var(--text-tertiary);
-  margin-bottom: var(--space-md);
+  margin-bottom: 16px;
 }
 
 .statusDot {
@@ -250,12 +250,12 @@
 .disclaimer {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-sm);
-  padding: var(--space-md);
+  gap: 8px;
+  padding: 16px;
   border-radius: var(--radius-md);
   background: rgba(245, 158, 11, 0.06);
   border: 1px solid rgba(245, 158, 11, 0.15);
-  margin-bottom: var(--space-lg);
+  margin-bottom: 24px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-secondary);

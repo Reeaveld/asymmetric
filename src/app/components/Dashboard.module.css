@@ -22,35 +22,40 @@
 
 .headerBrand {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.logoBadge {
-  font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 1px;
+.titleContainer {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 10px 18px;
-  border-radius: var(--radius-md);
-  background: var(--accent-primary);
-  color: var(--accent-gold);
-  border: var(--glass-border-accent);
-  box-shadow: 0 0 20px rgba(233, 218, 168, 0.25);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.scopeBadge {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--accent-primary);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.05);
 }
 
 .brandTitle {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: -0.5px;
 }
 
 .brandSub {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--text-tertiary);
 }
 
@@ -63,10 +68,10 @@
 .seedBtn {
   padding: 10px 18px;
   border-radius: var(--radius-md);
-  background: rgba(29, 41, 81, 0.7);
+  background: rgba(30, 41, 59, 0.4);
   backdrop-filter: var(--backdrop-blur-md);
-  color: var(--accent-gold);
-  border: var(--glass-border);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
@@ -74,32 +79,33 @@
 }
 
 .seedBtn:hover {
-  background: rgba(41, 57, 110, 0.9);
+  background: rgba(51, 65, 85, 0.7);
   color: #ffffff;
-  border-color: rgba(233, 218, 168, 0.4);
+  border-color: var(--border-default);
 }
 
 .analyzeBtn {
   padding: 10px 22px;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, #1d2951, #2d3e75);
-  color: var(--accent-gold);
-  border: var(--glass-border-accent);
+  background: linear-gradient(135deg, var(--accent-primary), #1d4ed8);
+  color: #ffffff;
+  border: 1px solid #2563eb;
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(233, 218, 168, 0.25);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
   transition: all var(--transition-fast);
 }
 
 .analyzeBtn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(233, 218, 168, 0.4);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: #ffffff;
 }
 
 .analyzeBtn:disabled, .seedBtn:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
   transform: none;
 }
@@ -109,12 +115,12 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 18px;
-  background: rgba(233, 218, 168, 0.1);
+  background: rgba(59, 130, 246, 0.1);
   backdrop-filter: var(--backdrop-blur-md);
-  border: var(--glass-border-accent);
+  border: 1px solid rgba(59, 130, 246, 0.3);
   border-radius: var(--radius-md);
   font-size: 13px;
-  color: var(--accent-gold);
+  color: var(--text-primary);
 }
 
 .actionBanner button {
@@ -145,13 +151,13 @@
 
 .statCard:hover {
   background: var(--bg-card-hover);
-  border-color: rgba(233, 218, 168, 0.3);
+  border-color: rgba(59, 130, 246, 0.25);
   transform: translateY(-2px);
 }
 
 .statCardHighlight {
-  border: 1px solid rgba(233, 218, 168, 0.45);
-  background: rgba(233, 218, 168, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.05);
 }
 
 .statLabel {
@@ -166,7 +172,11 @@
   font-family: var(--font-mono);
   font-size: 28px;
   font-weight: 800;
-  color: var(--accent-gold);
+  color: var(--text-primary);
+}
+
+.statCardHighlight .statValue {
+  color: var(--accent-primary);
 }
 
 .statSub {
@@ -196,14 +206,15 @@
 
 .viewTab:hover {
   color: var(--text-primary);
-  background: rgba(233, 218, 168, 0.05);
+  background: rgba(59, 130, 246, 0.05);
 }
 
 .viewTabActive {
   background: var(--bg-card) !important;
   backdrop-filter: var(--backdrop-blur-md);
-  color: var(--accent-gold) !important;
-  border: var(--glass-border-accent) !important;
+  color: var(--accent-primary) !important;
+  border: 1px solid var(--accent-primary) !important;
+  box-shadow: var(--shadow-sm);
 }
 
 .mainContent {

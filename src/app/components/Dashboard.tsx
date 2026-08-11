@@ -90,9 +90,11 @@ export default function Dashboard() {
       {/* Header */}
       <header className={styles.header}>
         <div className={styles.headerBrand}>
-          <div className={styles.logoBadge}>ISSI</div>
           <div>
-            <h1 className={styles.brandTitle}>Asymmetric Bet Analyzer</h1>
+            <div className={styles.titleContainer}>
+              <h1 className={styles.brandTitle}>Asymmetric Bet Analyzer</h1>
+              <span className={styles.scopeBadge}>ISSI Scope</span>
+            </div>
             <p className={styles.brandSub}>
               Platform Analisis 4-Pilar: Fundamental · Teknikal · Bandarmologi · Narasi
             </p>

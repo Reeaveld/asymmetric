@@ -20,7 +20,7 @@ import type {
   FinancialReportLink,
 } from './types';
 
-import { parsePriceNumber } from './goapi-adapter';
+import { parsePriceNumber } from '../utils/parser';
 import { getWibDateString } from '../utils/timezone';
 
 const BASE_URL = 'https://api.zpi.web.id/v1/finance:idx';
@@ -387,10 +387,11 @@ export class ZapiAdapter implements DataSourceAdapter {
 
   async getIndexConstituents(): Promise<IndexConstituent[]> {
     // Zapi does NOT have a direct index constituent endpoint.
-    // We fall back to GoAPI for this, or use a manual JSON list.
+    // Zapi does NOT have a direct index constituent endpoint.
+    // We use a manual JSON list as fallback.
     // This method throws to trigger fallback behavior in AdapterManager.
     throw new Error(
-      '[Zapi] Index constituents endpoint not available. Use GoAPI or manual list as fallback.'
+      '[Zapi] Index constituents endpoint not available. Use manual list as fallback.'
     );
   }
 

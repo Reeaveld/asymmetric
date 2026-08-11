@@ -10,7 +10,6 @@ interface SystemStatusData {
   apiKeys: {
     openrouter: { configured: boolean; status: string; model: string };
     zapi: { configured: boolean; status: string };
-    goapi: { configured: boolean; status: string };
     yahoo: { configured: boolean; status: string };
   };
   sourceReliabilityMetrics?: Array<{

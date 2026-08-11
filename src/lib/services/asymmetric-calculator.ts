@@ -143,6 +143,10 @@ export function calculateFullAnalysis(
     }
   }
 
+  if (technical.currentPrice !== null && technical.currentPrice <= 1) {
+    limitations.push('Harga saham di bawah batas wajar (Rp 1) — saham disuspensi/delisted');
+  }
+
   // --- Confidence ---
   let confidence: 'high' | 'medium' | 'low' | 'insufficient';
   if (availableCount >= 3) confidence = 'high';
@@ -192,7 +196,7 @@ export function calculateFullAnalysis(
 
     // Target Upside & Downside estimation
     // Based on PBV band (if available) or technical levels
-    const currentPrice = fundamental.valuation.marketCap.value !== null && technical.currentPrice
+    const currentPrice = fundamental.valuation.marketCap.value !== null && technical.currentPrice && technical.currentPrice > 1
       ? technical.currentPrice : null;
 
     if (currentPrice) {
@@ -215,15 +219,20 @@ export function calculateFullAnalysis(
       const stopPrice = stops.length > 0 ? Math.min(...stops) : currentPrice * 0.9; // fallback 10%
       estimatedDownsidePercent = ((currentPrice - stopPrice) / currentPrice) * 100;
 
-      // Risk:Reward Ratio
+      // Risk:Reward Ratio (raw calculation for technical details)
       if (estimatedDownsidePercent > 0) {
         riskRewardRatio = targetUpsidePercent / estimatedDownsidePercent;
       }
 
-      // Final Asymmetric Score
-      asymmetricScore = riskRewardRatio !== null
-        ? Math.round(riskRewardRatio * confidenceWeight * 100) / 100
-        : null;
+      // Final Asymmetric Score with downside risk floor and 0-10 Hill-curve normalization
+      if (riskRewardRatio !== null) {
+        const downsideForRatio = Math.max(estimatedDownsidePercent || 0, 5.0);
+        const adjustedRatio = targetUpsidePercent / downsideForRatio;
+        const rawScore = adjustedRatio * confidenceWeight;
+        
+        // Hill function: maps [0, infinity) smoothly to [0, 10.0]
+        asymmetricScore = Math.round((10 * rawScore / (rawScore + 5)) * 100) / 100;
+      }
     }
   }
 

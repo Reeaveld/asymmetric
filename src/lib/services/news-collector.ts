@@ -369,6 +369,7 @@ export async function collectAllNews(): Promise<{
   const results: CollectionResult[] = [];
   let totalFound = 0;
   let totalInserted = 0;
+  const overallStartTime = Date.now();
 
   console.log(`[NewsCollector] Starting collection from ${RSS_SOURCES.length} sources (DES 2026 ground truth active)...`);
 
@@ -491,6 +492,9 @@ export async function collectAllNews(): Promise<{
     console.warn('[NewsCollector] Failed to save collection stats to DB:', err);
   }
 
+  const overallDuration = Date.now() - overallStartTime;
+  console.log(`[NewsCollector] Overall news collection cycle completed in ${(overallDuration / 1000).toFixed(2)}s. Total found: ${totalFound}, unique inserted: ${totalInserted}`);
+
   return { totalFound, totalInserted, results };
 }
 
@@ -504,13 +508,14 @@ async function collectFromRss(source: RssSource): Promise<CollectionResult> {
     articlesInserted: 0,
     errors: [],
   };
+  const startTime = Date.now();
 
   try {
     console.log(`[NewsCollector] Fetching RSS from ${source.name}...`);
 
     const response = await fetch(source.feedUrl, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/120.0.0.0',
         'Accept': 'application/rss+xml, application/xml, text/xml, */*',
       },
       signal: AbortSignal.timeout(15000),
@@ -518,7 +523,7 @@ async function collectFromRss(source: RssSource): Promise<CollectionResult> {
 
     if (!response.ok) {
       result.errors.push(`HTTP ${response.status}: ${response.statusText}`);
-      console.warn(`[NewsCollector] ${source.name} returned HTTP ${response.status}`);
+      console.warn(`[NewsCollector] ${source.name} returned HTTP ${response.status} after ${Date.now() - startTime}ms`);
       return result;
     }
 
@@ -527,7 +532,7 @@ async function collectFromRss(source: RssSource): Promise<CollectionResult> {
     result.articlesFound = items.length;
 
     if (items.length === 0) {
-      console.log(`[NewsCollector] ${source.name}: No articles found in feed`);
+      console.log(`[NewsCollector] ${source.name}: No articles found in feed (checked in ${Date.now() - startTime}ms)`);
       return result;
     }
 
@@ -678,6 +683,7 @@ export function getConfiguredSources(): string[] {
 export async function collectNewsForStock(stockCode: string): Promise<number> {
   const ticker = stockCode.toUpperCase();
   const url = `https://news.google.com/rss/search?q=${encodeURIComponent(ticker)}+saham&hl=id&gl=ID`;
+  const startTime = Date.now();
   
   try {
     console.log(`[NewsCollector] Fetching targeted news for ${ticker} from Google News RSS...`);
@@ -690,7 +696,7 @@ export async function collectNewsForStock(stockCode: string): Promise<number> {
     });
 
     if (!response.ok) {
-      console.warn(`[NewsCollector] Google News RSS returned HTTP ${response.status}`);
+      console.warn(`[NewsCollector] Google News RSS returned HTTP ${response.status} after ${Date.now() - startTime}ms`);
       return 0;
     }
 
@@ -726,10 +732,12 @@ export async function collectNewsForStock(stockCode: string): Promise<number> {
     });
 
     transaction();
-    console.log(`[NewsCollector] Google News RSS: ${items.length} items found, ${inserted} new for ${ticker}`);
+    const duration = Date.now() - startTime;
+    console.log(`[NewsCollector] Google News RSS: ${items.length} items found, ${inserted} new for ${ticker} in ${duration}ms`);
     return inserted;
   } catch (err) {
-    console.warn(`[NewsCollector] Google News RSS failed for ${ticker}:`, err);
+    const duration = Date.now() - startTime;
+    console.warn(`[NewsCollector] Google News RSS failed for ${ticker} in ${duration}ms:`, err);
     return 0;
   }
 }
@@ -744,6 +752,7 @@ export async function collectZapiNews(query?: string): Promise<CollectionResult>
     articlesInserted: 0,
     errors: [],
   };
+  const startTime = Date.now();
 
   const apiKey = process.env.ZAPI_KEY;
   if (!apiKey || apiKey.includes('xxxxxxxx')) {
@@ -776,6 +785,7 @@ export async function collectZapiNews(query?: string): Promise<CollectionResult>
     result.articlesFound = newsItems.length;
 
     if (newsItems.length === 0) {
+      console.log(`[NewsCollector] zAPI news: No articles found (checked in ${Date.now() - startTime}ms)`);
       return result;
     }
 
@@ -813,10 +823,11 @@ export async function collectZapiNews(query?: string): Promise<CollectionResult>
     });
 
     transaction();
+    console.log(`[NewsCollector] zAPI News collection completed: ${newsItems.length} items found, ${result.articlesInserted} new in ${Date.now() - startTime}ms`);
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     result.errors.push(errMsg);
-    console.warn(`[NewsCollector] zAPI News collection failed: ${errMsg}`);
+    console.warn(`[NewsCollector] zAPI News collection failed after ${Date.now() - startTime}ms: ${errMsg}`);
   }
 
   return result;
@@ -828,6 +839,7 @@ export async function collectZapiNews(query?: string): Promise<CollectionResult>
 export async function collectNewsForStockWithQuery(query: string, stockCode: string): Promise<number> {
   const ticker = stockCode.toUpperCase();
   const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=id&gl=ID`;
+  const startTime = Date.now();
   
   try {
     const response = await fetch(url, {
@@ -872,6 +884,8 @@ export async function collectNewsForStockWithQuery(query: string, stockCode: str
     });
 
     transaction();
+    const duration = Date.now() - startTime;
+    console.log(`[NewsCollector] Google News query RSS completed for ${ticker} in ${duration}ms: ${inserted} new articles.`);
     return inserted;
   } catch (err) {
     return 0;

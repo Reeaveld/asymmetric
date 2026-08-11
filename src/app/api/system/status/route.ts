@@ -16,11 +16,9 @@ export async function GET(request: NextRequest) {
     // Key checks
     const openrouterKey = process.env.OPENROUTER_API_KEY || '';
     const zapiKey = process.env.ZAPI_KEY || '';
-    const goapiKey = process.env.GOAPI_KEY || '';
 
     const hasOpenRouter = openrouterKey.length > 10 && !openrouterKey.includes('your_');
     const hasZapi = zapiKey.length > 5 && !zapiKey.includes('xxxxxxxx');
-    const hasGoapi = goapiKey.length > 5 && !goapiKey.includes('your_');
 
     // DB record counts
     let stockDailyCount = 0;
@@ -44,6 +42,7 @@ export async function GET(request: NextRequest) {
     // Data Source Metrics
     let sourceMetrics: Array<Record<string, unknown>> = [];
     try {
+      db.prepare("DELETE FROM data_source_metrics WHERE source_name = 'GoAPI.io' OR source_name = 'goapi'").run();
       sourceMetrics = db.prepare(`
         SELECT source_name, total_fetches, success_count, error_count, anomaly_count, last_success
         FROM data_source_metrics
@@ -85,7 +84,6 @@ export async function GET(request: NextRequest) {
       apiKeys: {
         openrouter: { configured: hasOpenRouter, status: hasOpenRouter ? 'active' : 'missing', model: 'nvidia/nemotron-3-super-120b-a12b:free' },
         zapi: { configured: hasZapi, status: hasZapi ? 'active' : 'placeholder' },
-        goapi: { configured: hasGoapi, status: hasGoapi ? 'active' : 'placeholder' },
         yahoo: { configured: true, status: 'active (public_free)' },
       },
       sourceReliabilityMetrics: sourceMetrics,

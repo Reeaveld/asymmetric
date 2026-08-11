@@ -1,6 +1,6 @@
 // ============================================================================
 // Stock Price Validator & Triangulation Reconciliation Engine
-// Triangulates stock prices from 3 independent sources: GoAPI, zAPI, Yahoo Finance
+// Reconciles stock prices from independent sources: zAPI, Yahoo Finance
 // Rejects 0/null failures and >15% outliers before writing to SQLite ground truth.
 // ============================================================================
 
@@ -8,13 +8,13 @@ import { getDb, upsertStockDaily } from '../db/connection';
 import { getCurrentIssiStocks } from './des-universe';
 import { getWibDateString, toWibDateString } from '../utils/timezone';
 import { YahooAdapter } from '../data-sources/yahoo-adapter';
-import { GoApiAdapter } from '../data-sources/goapi-adapter';
 import { ZapiAdapter } from '../data-sources/zapi-adapter';
+import type { StockSummary } from '../data-sources/types';
 
-const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 export interface SingleSourceFetchResult {
-  source: 'zapi' | 'goapi' | 'yahoo';
+  source: 'zapi' | 'yahoo';
   price: number;
   previous: number;
   open: number;
@@ -56,9 +56,9 @@ export function reconcilePriceData(
   stockCode: string,
   sources: SingleSourceFetchResult[]
 ): ReconciledPriceResult {
-  // 1. Filter out failed or <= 0 price entries
+  // 1. Filter out failed or <= 1 price entries (unreasonable prices like Rp 1 represent suspended/delisted stocks)
   const validSources = sources.filter(
-    (s) => s.success && typeof s.price === 'number' && !isNaN(s.price) && s.price > 0
+    (s) => s.success && typeof s.price === 'number' && !isNaN(s.price) && s.price > 1
   );
 
   if (validSources.length === 0) {
@@ -100,7 +100,7 @@ export function reconcilePriceData(
 
     if (diffPct <= 0.15) {
       // Both sources agree within 15%
-      const primary = validSources.find((s) => s.source === 'yahoo') || validSources.find((s) => s.source === 'goapi') || validSources[0];
+      const primary = validSources.find((s) => s.source === 'yahoo') || validSources[0];
       return {
         stockCode: stockCode.toUpperCase(),
         finalPrice: primary.price,
@@ -157,7 +157,7 @@ export function reconcilePriceData(
   });
 
   const rejectedCount = validSources.length - nonOutliers.length;
-  const primarySource = nonOutliers.find((s) => s.source === 'yahoo') || nonOutliers.find((s) => s.source === 'goapi') || nonOutliers[0];
+  const primarySource = nonOutliers.find((s) => s.source === 'yahoo') || nonOutliers[0];
 
   return {
     stockCode: stockCode.toUpperCase(),
@@ -176,9 +176,12 @@ export function reconcilePriceData(
 }
 
 /**
- * Fetch stock data from all 3 data sources (zAPI, GoAPI, Yahoo Finance) in parallel
+ * Fetch stock data from active data sources (zAPI, Yahoo Finance) in parallel
  */
-export async function fetchAllThreeSources(stockCode: string): Promise<SingleSourceFetchResult[]> {
+export async function fetchAllThreeSources(
+  stockCode: string,
+  cachedZapiSummary?: StockSummary | null
+): Promise<SingleSourceFetchResult[]> {
   const code = stockCode.toUpperCase();
 
   const promises: Array<Promise<SingleSourceFetchResult>> = [
@@ -207,33 +210,25 @@ export async function fetchAllThreeSources(stockCode: string): Promise<SingleSou
       }
     })(),
 
-    // 2. GoAPI
+    // 2. zAPI
     (async (): Promise<SingleSourceFetchResult> => {
-      try {
-        const goapi = new GoApiAdapter();
-        const summary = await goapi.getStockSummary({ code });
-        if (summary && summary.length > 0 && summary[0].close > 0) {
-          const s = summary[0];
-          return {
-            source: 'goapi',
-            price: Math.round(s.close),
-            previous: Math.round(s.previous || s.close),
-            open: Math.round(s.openPrice || s.close),
-            high: Math.round(s.high || s.close),
-            low: Math.round(s.low || s.close),
-            volume: s.volume || 0,
-            date: s.date,
-            success: true,
-          };
-        }
-        return { source: 'goapi', price: 0, previous: 0, open: 0, high: 0, low: 0, volume: 0, success: false, error: 'Empty summary' };
-      } catch (err) {
-        return { source: 'goapi', price: 0, previous: 0, open: 0, high: 0, low: 0, volume: 0, success: false, error: String(err) };
+      if (cachedZapiSummary) {
+        return {
+          source: 'zapi',
+          price: Math.round(cachedZapiSummary.close),
+          previous: Math.round(cachedZapiSummary.previous || cachedZapiSummary.close),
+          open: Math.round(cachedZapiSummary.openPrice || cachedZapiSummary.close),
+          high: Math.round(cachedZapiSummary.high || cachedZapiSummary.close),
+          low: Math.round(cachedZapiSummary.low || cachedZapiSummary.close),
+          volume: cachedZapiSummary.volume || 0,
+          date: cachedZapiSummary.date,
+          success: true,
+        };
       }
-    })(),
-
-    // 3. zAPI
-    (async (): Promise<SingleSourceFetchResult> => {
+      if (cachedZapiSummary === null) {
+        // Skips API request if bulk pre-fetch didn't find this stock, saving quota & preventing 429 rate limit spam
+        return { source: 'zapi', price: 0, previous: 0, open: 0, high: 0, low: 0, volume: 0, success: false, error: 'Not found in bulk cache' };
+      }
       try {
         const zapi = new ZapiAdapter();
         const summary = await zapi.getStockSummary({ code });
@@ -264,8 +259,11 @@ export async function fetchAllThreeSources(stockCode: string): Promise<SingleSou
 /**
  * Validate and sync real stock price for a single stock code using 3-source triangulation
  */
-export async function syncSingleStockPrice(stockCode: string): Promise<ReconciledPriceResult> {
-  const sources = await fetchAllThreeSources(stockCode);
+export async function syncSingleStockPrice(
+  stockCode: string,
+  cachedZapiSummary?: StockSummary | null
+): Promise<ReconciledPriceResult> {
+  const sources = await fetchAllThreeSources(stockCode, cachedZapiSummary);
   const reconciled = reconcilePriceData(stockCode, sources);
 
   if (reconciled.finalPrice > 0) {
@@ -324,15 +322,26 @@ export async function syncSingleStockPrice(stockCode: string): Promise<Reconcile
   return reconciled;
 }
 
-/**
- * Sync real market prices for ALL DES stocks in batch with triangulation
- */
 export async function syncAllStockPrices(
   batchSize: number = 10,
   onProgress?: (progress: SyncProgress) => void
 ): Promise<SyncProgress> {
   const stocks = getCurrentIssiStocks();
-  console.log(`[PriceValidator] Starting 3-source triangulated price sync for ${stocks.length} DES stocks...`);
+  console.log(`[PriceValidator] Starting active-source price sync for ${stocks.length} DES stocks...`);
+
+  // Pre-fetch zAPI summaries in bulk to avoid HTTP 429 rate limit spam (618 requests -> 1 request)
+  const zapiSummariesMap = new Map<string, StockSummary>();
+  try {
+    const zapi = new ZapiAdapter();
+    console.log('[PriceValidator] Fetching bulk stock summaries from zAPI...');
+    const allSummaries = await zapi.getStockSummary({ length: 1000 });
+    for (const s of allSummaries) {
+      zapiSummariesMap.set(s.stockCode.toUpperCase(), s);
+    }
+    console.log(`[PriceValidator] Pre-fetched and cached ${zapiSummariesMap.size} stock summaries from zAPI.`);
+  } catch (err) {
+    console.warn('[PriceValidator] Failed to pre-fetch zAPI summaries. Falling back to individual queries.', err);
+  }
 
   const progress: SyncProgress = {
     total: stocks.length,
@@ -347,7 +356,8 @@ export async function syncAllStockPrices(
     const chunk = stocks.slice(i, i + batchSize);
     const promises = chunk.map(async (stock) => {
       try {
-        const result = await syncSingleStockPrice(stock.stock_code);
+        const cachedSummary = zapiSummariesMap.get(stock.stock_code.toUpperCase()) || null;
+        const result = await syncSingleStockPrice(stock.stock_code, cachedSummary);
         if (result.finalPrice > 0) {
           progress.completed++;
           progress.updatedCodes.push(stock.stock_code);

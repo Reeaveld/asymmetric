@@ -10,9 +10,9 @@
   justify-content: space-between;
   gap: 24px;
   padding: 20px 24px;
-  background: rgba(30, 41, 67, 0.4);
+  background: rgba(15, 23, 42, 0.4);
   backdrop-filter: var(--backdrop-blur);
-  border: var(--glass-border-accent);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   flex-wrap: wrap;
 }
@@ -31,7 +31,7 @@
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: rgba(99, 102, 241, 0.15);
+  background: rgba(59, 130, 246, 0.1);
   border: 2px solid var(--accent-primary);
   flex-shrink: 0;
 }
@@ -97,17 +97,17 @@
   font-weight: 700;
 }
 
-.subHigh { color: #34d399; }
-.subMid { color: #fbbf24; }
-.subLow { color: #f87171; }
+.subHigh { color: var(--color-bullish); }
+.subMid { color: var(--color-neutral); }
+.subLow { color: var(--color-bearish); }
 
 .noScoreAlert {
   padding: 12px 18px;
   background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  border: 1px solid rgba(245, 158, 11, 0.2);
   border-radius: var(--radius-md);
   font-size: 12.5px;
-  color: #fef3c7;
+  color: var(--color-neutral);
 }
 
 .sectionsGrid {
@@ -117,9 +117,9 @@
 }
 
 .sectionCard {
-  background: rgba(30, 41, 67, 0.35);
+  background: rgba(15, 23, 42, 0.35);
   backdrop-filter: var(--backdrop-blur-md);
-  border: var(--glass-border);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 18px 20px;
   display: flex;
@@ -131,9 +131,9 @@
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.8px;
-  color: var(--accent-primary-light);
+  color: var(--accent-primary);
   padding-bottom: 8px;
-  border-bottom: var(--glass-border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .metricsList {
@@ -153,7 +153,7 @@
 
 .rowHighlight {
   font-weight: 600;
-  background: rgba(99, 102, 241, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   margin: 0 -8px;
@@ -175,8 +175,8 @@
   cursor: help;
 }
 
-.positive { color: #34d399; }
-.negative { color: #f87171; }
+.positive { color: var(--color-bullish); }
+.negative { color: var(--color-bearish); }
 
 .bandBox {
   margin-top: 8px;

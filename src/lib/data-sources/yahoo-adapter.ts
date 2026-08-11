@@ -16,7 +16,7 @@ import type {
   FinancialReportLink,
   ParsedFinancialData,
 } from './types';
-import { parsePriceNumber } from './goapi-adapter';
+import { parsePriceNumber } from '../utils/parser';
 import { getWibDateString, toWibDateString } from '../utils/timezone';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';

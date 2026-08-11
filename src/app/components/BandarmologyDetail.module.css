@@ -10,9 +10,9 @@
   justify-content: space-between;
   gap: 24px;
   padding: 20px 24px;
-  background: rgba(30, 41, 67, 0.4);
+  background: rgba(15, 23, 42, 0.4);
   backdrop-filter: var(--backdrop-blur);
-  border: var(--glass-border-accent);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   flex-wrap: wrap;
 }
@@ -31,8 +31,8 @@
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: rgba(139, 92, 246, 0.15);
-  border: 2px solid #8b5cf6;
+  background: rgba(59, 130, 246, 0.1);
+  border: 2px solid var(--accent-primary);
   flex-shrink: 0;
 }
 
@@ -65,8 +65,8 @@
   color: var(--text-secondary);
 }
 
-.bullishText { color: #34d399; }
-.bearishText { color: #f87171; }
+.bullishText { color: var(--color-bullish); }
+.bearishText { color: var(--color-bearish); }
 
 .scoreSubGrid {
   display: flex;
@@ -105,7 +105,7 @@
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.8px;
-  color: var(--accent-primary-light);
+  color: var(--accent-primary);
 }
 
 .signalsList {
@@ -116,10 +116,10 @@
 
 .signalCard {
   padding: 12px 16px;
-  background: rgba(30, 41, 67, 0.35);
+  background: rgba(15, 23, 42, 0.35);
   backdrop-filter: var(--backdrop-blur-md);
-  border: var(--glass-border);
-  border-left: 4px solid var(--accent-secondary);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--accent-primary);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -169,9 +169,9 @@
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.8px;
-  color: var(--accent-primary-light);
+  color: var(--accent-primary);
   padding-bottom: 8px;
-  border-bottom: var(--glass-border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .row {
@@ -184,8 +184,8 @@
 .label { color: var(--text-secondary); }
 .val { font-family: var(--font-mono); color: var(--text-primary); font-weight: 500; }
 
-.val.bullish { color: #34d399; }
-.val.bearish { color: #f87171; }
+.val.bullish { color: var(--color-bullish); }
+.val.bearish { color: var(--color-bearish); }
 
 .noteText {
   font-size: 12.5px;

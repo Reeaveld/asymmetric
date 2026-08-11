@@ -207,7 +207,7 @@ function ScoreBadge({ score, available }: { score: number | null; available: boo
 
   let colorClass = styles.scoreMid;
   if (score >= 70) colorClass = styles.scoreHigh;
-  else if (score < 45) colorClass = styles.scoreLow;
+  else if (score < 40) colorClass = styles.scoreLow;
 
   return <span className={`${styles.scoreBadge} ${colorClass}`}>{score}</span>;
 }

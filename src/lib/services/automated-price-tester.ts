@@ -90,14 +90,16 @@ export async function runControlGroupPriceTest(): Promise<ControlGroupTestSummar
       const prev = reconciled.previousPrice || close;
       const changePct = prev > 0 ? Math.abs(close - prev) / prev : 0;
 
-      // Auto-reject IDX limit (35% daily fluctuation anomaly detection)
-      const isAnomaly = changePct > 0.35;
+      // Auto-reject IDX limit (35% daily fluctuation anomaly detection) or floor prices (<= 1)
+      const isAnomaly = changePct > 0.35 || close <= 1;
       let displayStatusText = 'Harga Terverifikasi';
       let statusStr = reconciled.status;
 
       if (isAnomaly) {
         statusStr = 'anomaly_rejected';
-        displayStatusText = 'Harga tidak dapat diverifikasi (terdeteksi anomali >35%)';
+        displayStatusText = close <= 1
+          ? 'Harga di bawah batas wajar (Rp 1)'
+          : 'Harga tidak dapat diverifikasi (terdeteksi anomali >35%)';
         anomalyCount++;
       } else if (reconciled.finalPrice === 0) {
         displayStatusText = 'Data Tidak Tersedia';

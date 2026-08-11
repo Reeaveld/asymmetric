@@ -16,7 +16,6 @@ import type {
   DataSourceLog,
 } from './types';
 import { ZapiAdapter } from './zapi-adapter';
-import { GoApiAdapter } from './goapi-adapter';
 import { YahooAdapter } from './yahoo-adapter';
 import { IndexAlphaAdapter } from './indexalpha-adapter';
 
@@ -32,18 +31,15 @@ interface AdapterHealth {
 export class AdapterManager {
   private primary: DataSourceAdapter;
   private fallback: DataSourceAdapter;
-  private tertiary: DataSourceAdapter;
   private healthMap: Map<string, AdapterHealth> = new Map();
   private logs: DataSourceLog[] = [];
   private logIdCounter = 0;
 
   constructor() {
     this.primary = new ZapiAdapter();
-    // GoAPI dinonaktifkan karena berbayar, per keputusan tanggal hari ini
-    this.fallback = new GoApiAdapter();
-    this.tertiary = new YahooAdapter();
+    this.fallback = new YahooAdapter();
 
-    for (const adapter of [this.primary, this.fallback, this.tertiary]) {
+    for (const adapter of [this.primary, this.fallback]) {
       this.healthMap.set(adapter.name, {
         name: adapter.name,
         available: true,
@@ -132,12 +128,11 @@ export class AdapterManager {
     const startTime = Date.now();
 
     // Define adapter execution order dynamically based on the endpoint method
-    // GoAPI dinonaktifkan karena berbayar, per keputusan tanggal hari ini.
     const order: DataSourceAdapter[] = [];
     
     if (methodName === 'getStockSummary' || methodName === 'getStockHistory') {
-      // Prioritas 1: Yahoo Finance (tertiary), Prioritas 2: zAPI (primary)
-      order.push(this.tertiary, this.primary);
+      // Prioritas 1: Yahoo Finance (fallback), Prioritas 2: zAPI (primary)
+      order.push(this.fallback, this.primary);
     } else {
       // Prioritas: zAPI (primary) only. Yahoo tidak mendukung data non-OHLCV di sini.
       order.push(this.primary);
